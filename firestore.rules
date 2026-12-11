@@ -1883,6 +1883,7 @@ service cloud.firestore {
         && topLevelCollection != 'publicSettings'
         && topLevelCollection != 'users'
         && topLevelCollection != 'inventoryMovements'
+        && topLevelCollection != 'materialMovements'
         && topLevelCollection != 'loyaltyTransactions';
     }
     match /{document=**} { allow read, write: if false; }
