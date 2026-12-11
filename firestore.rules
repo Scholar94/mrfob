@@ -1886,6 +1886,7 @@ service cloud.firestore {
         && topLevelCollection != 'materialMovements'
         && topLevelCollection != 'materials'
         && topLevelCollection != 'staffProfiles'
+        && topLevelCollection != 'deliveries'
         && topLevelCollection != 'loyaltyTransactions';
     }
     match /{document=**} { allow read, write: if false; }
