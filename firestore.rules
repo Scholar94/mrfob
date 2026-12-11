@@ -1004,7 +1004,7 @@ service cloud.firestore {
     // Measurements are never overwritten silently: each edit bumps `revision` and writes the PREVIOUS values to
     // measurements/{id}/revisions/{n} in the same batch. Revision records cannot be edited or deleted.
     function measurementEditKeys() {
-      return ['customerName', 'profileName', 'garmentType', 'chest', 'waist', 'hip', 'shoulder', 'sleeve', 'length', 'neck', 'inseam', 'bicep', 'wrist', 'armhole', 'shirtLength', 'acrossBack', 'outseam', 'thigh', 'knee', 'ankle', 'frontRise', 'backRise', 'bust', 'underBust', 'bustPoint', 'dressLength', 'waistToHip', 'skirtLength', 'jacketLength', 'blouseLength', 'abdomen', 'upperArm', 'elbow', 'shoulderToBust', 'bustSeparation', 'frontWaistLength', 'backWaistLength', 'upperWaist', 'crotch', 'trouserWaist', 'trouserHip', 'customFields', 'notes', 'updatedAt'];
+      return ['customerName', 'profileName', 'garmentType', 'chest', 'waist', 'hip', 'shoulder', 'sleeve', 'length', 'neck', 'inseam', 'bicep', 'wrist', 'armhole', 'shirtLength', 'acrossBack', 'outseam', 'thigh', 'knee', 'ankle', 'frontRise', 'backRise', 'bust', 'underBust', 'bustPoint', 'dressLength', 'waistToHip', 'skirtLength', 'jacketLength', 'blouseLength', 'abdomen', 'upperArm', 'elbow', 'shoulderToBust', 'bustSeparation', 'frontWaistLength', 'backWaistLength', 'upperWaist', 'crotch', 'trouserWaist', 'trouserHip', 'customFields', 'notes', 'updatedAt', 'revision'];
     }
     function measurementRevisionOk(measurementId) {
       return request.resource.data.revision is int
@@ -1035,12 +1035,12 @@ service cloud.firestore {
       allow update: if signedIn() && (
         (resource.data.customerUid == request.auth.uid
           && request.resource.data.customerUid == resource.data.customerUid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(measurementEditKeys() + ['revision'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(measurementEditKeys())
           && measurementRevisionOk(measurementId))
         // Authorised correction by staff: values change only together with a revision record that keeps the old values.
         || ((isSuperAdmin() || hasStaffRole(['manager', 'tailor']))
           && request.resource.data.customerUid == resource.data.customerUid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(measurementEditKeys() + ['revision'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(measurementEditKeys())
           && measurementRevisionOk(measurementId))
         || ((isSuperAdmin() || hasStaffRole(['manager', 'tailor']))
           && request.resource.data.customerUid == resource.data.customerUid
