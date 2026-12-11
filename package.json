@@ -7,7 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "verify:platform": "node scripts/verify-platform.mjs"
+    "verify:platform": "node scripts/verify-platform.mjs",
+    "test:browser": "for f in tests/browser/test_*.py; do python3 $f || exit 1; done",
+    "test:all": "bash tests/run-all.sh",
+    "test:unit": "for f in tests/unit/*.test.mjs; do node $f || exit 1; done",
+    "docs:rules": "node scripts/generate-rules-docs.mjs",
+    "test:responsive": "python3 tests/browser/audit_responsive.py",
+    "lint:rules": "node scripts/lint-rules.mjs"
   },
   "dependencies": {
     "firebase": "^11.1.0",

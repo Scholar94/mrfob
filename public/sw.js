@@ -1,4 +1,4 @@
-const CACHE = "mrfob-shell-v3";
+const CACHE = "mrfob-shell-v5";
 const SHELL = ["/mrfob/", "/mrfob/offline.html", "/mrfob/manifest.webmanifest", "/mrfob/mr-fop-app-logo.webp", "/mrfob/mr-fop-website-logo.webp", "/mrfob/mr-fop-fashion-institute-logo.webp"];
 
 self.addEventListener("install", event => {

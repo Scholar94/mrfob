@@ -1,3 +1,5 @@
+> **Superseded:** the authoritative audit against the full 38-section master prompt is `docs/ACCEPTANCE-REPORT.md`. This 24-section register is kept for history.
+
 # 24-section master-prompt traceability register
 
 **Project:** MR FOP FASHIONS COMPANY NIGERIA LIMITED  

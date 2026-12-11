@@ -29,7 +29,7 @@ This runbook covers operational work that cannot safely be automated from the pu
 
 ## 3. Backup policy and limitations
 
-**No automatic production backup is currently configured by this repository.** A successful GitHub Actions deployment does not back up Firestore, Firebase Authentication or Google Drive.
+**No automatic production backup is running until the administrator deploys `google-apps-script/BackupExport.gs`; see `docs/BACKUP-AND-RECOVERY.md`.** (Previously: no automatic production backup was configured.) A successful GitHub Actions deployment does not back up Firestore, Firebase Authentication or Google Drive.
 
 The owner should select a backup method and document its actual cost before enabling it. Firestore managed export/import and scheduled backup features can require a billing-enabled Google Cloud project, Cloud Storage and incur storage, operation or network charges. Do not enable a paid plan or enter payment details merely to follow this runbook.
 

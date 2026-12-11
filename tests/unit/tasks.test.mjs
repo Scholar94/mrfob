@@ -1,0 +1,17 @@
+import { canMove, validateTask, isTaskOverdue, workloadByAssignee, ordersWithAllTasksDone, todayIso } from "../../src/productionTasks.js";
+let pass = 0, fail = 0; const ok = (n, c, d = "") => { c ? pass++ : fail++; console.log((c ? "PASS " : "FAIL ") + n + (c ? "" : " -> " + JSON.stringify(d))); };
+ok("Flow: todo->in_progress ok, todo->done refused", canMove("todo", "in_progress") && !canMove("todo", "done"));
+ok("Flow: blocked cannot jump to done; must resume", !canMove("blocked", "done") && canMove("blocked", "in_progress"));
+ok("Flow: done is final", ["todo", "in_progress", "blocked"].every(s => !canMove("done", s)));
+const good = { orderId: "o", step: "Cutting", assigneeUid: "t", dueDate: "2030-01-01", notes: "" };
+ok("Valid task passes", validateTask(good, "2026-11-30") === "");
+ok("Requires order, step, assignee", validateTask({ ...good, orderId: "" }).includes("order") && validateTask({ ...good, step: "x" }).includes("step") && validateTask({ ...good, assigneeUid: "" }).includes("tailor"));
+ok("Deadline must be valid and not in the past", validateTask({ ...good, dueDate: "" }).includes("valid") && validateTask({ ...good, dueDate: "2026-13-45" }).includes("valid") && validateTask({ ...good, dueDate: "2026-11-29" }, "2026-11-30").includes("past") && validateTask({ ...good, dueDate: "2026-11-30" }, "2026-11-30") === "");
+ok("Notes length capped", validateTask({ ...good, notes: "x".repeat(501) }).includes("500"));
+ok("Overdue: open past-due yes; today no; done never; bad date no", isTaskOverdue({ status: "todo", dueDate: "2026-11-29" }, "2026-11-30") && !isTaskOverdue({ status: "todo", dueDate: "2026-11-30" }, "2026-11-30") && !isTaskOverdue({ status: "done", dueDate: "2020-01-01" }, "2026-11-30") && !isTaskOverdue({ status: "todo", dueDate: "soon" }, "2026-11-30"));
+const T = [{ assigneeUid: "a", assigneeName: "Ade", status: "todo", dueDate: "2026-11-01", orderId: "o1" }, { assigneeUid: "a", assigneeName: "Ade", status: "in_progress", dueDate: "2099-01-01", orderId: "o1" }, { assigneeUid: "a", assigneeName: "Ade", status: "done", dueDate: "2020-01-01", orderId: "o2" }, { assigneeUid: "b", assigneeName: "Bisi", status: "blocked", dueDate: "2026-11-02", orderId: "o2" }];
+const w = workloadByAssignee(T, "2026-11-30");
+ok("Workload counts open/in-progress/blocked/overdue/done", w[0].name === "Ade" && w[0].open === 2 && w[0].inProgress === 1 && w[0].overdue === 1 && w[0].done === 1 && w[1].blocked === 1 && w[1].overdue === 1, w);
+ok("Orders with all tasks done", ordersWithAllTasksDone([{ orderId: "x", status: "done" }, { orderId: "x", status: "done" }, { orderId: "y", status: "done" }, { orderId: "y", status: "todo" }]).join() === "x");
+ok("todayIso formats local date", /^\d{4}-\d{2}-\d{2}$/.test(todayIso()) && todayIso(new Date(2026, 0, 5)) === "2026-01-05");
+console.log(`\n${pass}/${pass + fail} passed`); process.exit(fail ? 1 : 0);

@@ -1,3 +1,5 @@
+import useBusinessConfig from "./useBusinessConfig.js";
+import { policyBlocks } from "./businessConfig.js";
 import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight, Menu, X, Scissors, Sparkles, GraduationCap, Ruler,
@@ -48,6 +50,7 @@ const ROUTE_DESCRIPTIONS = {
   "/collections/traditional": "Explore African heritage clothing and traditional styles crafted with care by MR FOP FASHIONS.",
   "/collections/corporate": "Professional uniforms, corporate garments and group production from MR FOP FASHIONS.",
   "/fabric-gallery": "Explore fabric colours and textures for bespoke garments. Final availability and pricing are confirmed by our team.",
+  "/catalogue": "Browse the MR FOP FASHIONS catalogue: ready-to-wear and signature designs with sizes, colours, fabrics and prices. Enquire on WhatsApp.",
   "/fashion-institute": "Learn practical fashion design, tailoring and garment construction at the MR FOP Fashion Institute.",
   "/courses": "Explore practical fashion design, pattern drafting, garment construction, tailoring and entrepreneurship courses.",
   "/admissions": "Learn about the MR FOP Fashion Institute application and admissions process.",
@@ -88,6 +91,7 @@ export default function App() {
   const [portalOpen, setPortalOpen] = useState(false);
   const [initialPortalMode, setInitialPortalMode] = useState("login");
   const [initialPortalSection, setInitialPortalSection] = useState("");
+  const businessConfig = useBusinessConfig();
   const [policyOpen, setPolicyOpen] = useState("");
   const [publicReviews, setPublicReviews] = useState([]);
   const [publicFaqs, setPublicFaqs] = useState([]);
@@ -121,6 +125,7 @@ export default function App() {
       "/collections/traditional": ["collection-traditional", "Traditional Fashion | MR FOP FASHIONS"],
       "/collections/corporate": ["collection-corporate", "Corporate and Industrial Tailoring | MR FOP FASHIONS"],
       "/fabric-gallery": ["fabric-gallery", "Fabric Gallery | MR FOP FASHIONS"],
+      "/catalogue": ["catalogue", "Product Catalogue | MR FOP FASHIONS"],
       "/fashion-institute": ["institute", "Fashion Institute | MR FOP FASHIONS"],
       "/courses": ["courses", "Fashion Courses | MR FOP FASHIONS"],
       "/admissions": ["admissions", "Fashion Institute Admissions | MR FOP FASHIONS"],
@@ -267,7 +272,7 @@ export default function App() {
     }
   };
   if (standalonePage) return <PublicRoutePage path={standalonePage} collections={collections} companyProfile={companyProfile} publicFaqs={publicFaqs}/>;
-  if (notFound) return <main style={{minHeight:"100svh",display:"grid",placeItems:"center",padding:"32px",background:"#f7f3ec",color:"#32151f",textAlign:"center"}}><div style={{maxWidth:"560px"}}><p style={{letterSpacing:"3px",fontSize:"11px",fontWeight:700}}>MR FOP FASHIONS</p><p style={{fontSize:"clamp(72px,15vw,130px)",lineHeight:1,margin:"12px 0",fontFamily:"Georgia,serif"}}>404</p><h1 style={{fontFamily:"Georgia,serif",fontSize:"clamp(28px,5vw,42px)",fontWeight:500}}>This page could not be found.</h1><p style={{lineHeight:1.8,color:"#76636a"}}>The address may be incorrect, or the page may have moved. You can return to the homepage and continue exploring our services.</p><a href="/mrfob/" style={{display:"inline-block",marginTop:"18px",padding:"14px 24px",background:"#572638",color:"#fff",textDecoration:"none",letterSpacing:"1px",fontSize:"12px"}}>RETURN TO HOMEPAGE</a></div></main>;
+  if (notFound) return <main style={{minHeight:"100svh",display:"grid",placeItems:"center",padding:"32px",background:"#f7f3ec",color:"#1e1b19",textAlign:"center"}}><div style={{maxWidth:"560px"}}><p style={{letterSpacing:"3px",fontSize:"11px",fontWeight:700}}>MR FOP FASHIONS</p><p style={{fontSize:"clamp(72px,15vw,130px)",lineHeight:1,margin:"12px 0",fontFamily:"Georgia,serif"}}>404</p><h1 style={{fontFamily:"Georgia,serif",fontSize:"clamp(28px,5vw,42px)",fontWeight:500}}>This page could not be found.</h1><p style={{lineHeight:1.8,color:"#76636a"}}>The address may be incorrect, or the page may have moved. You can return to the homepage and continue exploring our services.</p><a href="/mrfob/" style={{display:"inline-block",marginTop:"18px",padding:"14px 24px",background:"#35302c",color:"#ffffff",textDecoration:"none",letterSpacing:"1px",fontSize:"12px"}}>RETURN TO HOMEPAGE</a></div></main>;
 
   return <div className="site-shell">
     {(window.location.pathname === import.meta.env.BASE_URL || window.location.pathname === import.meta.env.BASE_URL.replace(/\/$/, "")) && <WelcomeExperience/>}
@@ -276,7 +281,7 @@ export default function App() {
       <a className="brand" href="#home" aria-label="MR FOP FASHIONS home"><img className="brand-image" src="/mrfob/mr-fop-website-logo.webp" alt="MR FOP FASHIONS COMPANY" /></a>
       <button className="mobile-menu" type="button" onClick={() => setMenu(!menu)} aria-label={menu ? "Close navigation" : "Open navigation"} aria-expanded={menu} aria-controls="primary-navigation">{menu ? <X/> : <Menu/>}</button>
       <nav id="primary-navigation" className={menu ? "nav nav-open" : "nav"}>
-        <a href="#collections" onClick={close}>Collections</a><a href="#fabric-gallery" onClick={close}>Fabrics</a><a href="#style-recommendations" onClick={close}>Style finder</a><a href="#services" onClick={close}>What We Do</a><a href="#why-us" onClick={close}>Why MR FOP</a><a href="#how-to-order" onClick={close}>How to Order</a>
+        <a href="#collections" onClick={close}>Collections</a><a href="/mrfob/catalogue" onClick={close}>Catalogue</a><a href="#fabric-gallery" onClick={close}>Fabrics</a><a href="#style-recommendations" onClick={close}>Style finder</a><a href="#services" onClick={close}>What We Do</a><a href="#why-us" onClick={close}>Why MR FOP</a><a href="#how-to-order" onClick={close}>How to Order</a>
         <a href="#institute" onClick={close}>Fashion Institute</a><a href="#about" onClick={close}>About</a><a href="#story" onClick={close}>Our Story</a>
         <a href="#contact" onClick={close}>Contact</a>
         <button className="account-cta" onClick={() => {setPortalOpen(true);close();}}><UserRound size={15}/> My Account</button>
@@ -440,8 +445,8 @@ export default function App() {
       <button className="policy-close" onClick={() => setPolicyOpen("")} aria-label="Close policy">×</button>
       <p className="eyebrow"><i/> MR FOP FASHIONS COMPANY NIGERIA LIMITED</p>
       <h2 id="policy-title">{policyOpen === "privacy" ? "Privacy notice" : "Terms of service"}</h2>
-      <p className="policy-updated">Last reviewed: 13 November 2026 · Please contact us if you need clarification.</p>
-      {policyOpen === "privacy" ? <>
+      {!(policyOpen === "privacy" ? businessConfig.privacyText : businessConfig.termsText) && <p className="policy-updated">Last reviewed: 13 November 2026 · Please contact us if you need clarification.</p>}
+      {(policyOpen === "privacy" ? businessConfig.privacyText : businessConfig.termsText) ? <div data-testid="custom-policy">{policyBlocks(policyOpen === "privacy" ? businessConfig.privacyText : businessConfig.termsText).map((b, i) => b.type === "h" ? <h3 key={i}>{b.text}</h3> : <p key={i}>{b.text}</p>)}</div> : policyOpen === "privacy" ? <>
         <h3>1. Information we may collect</h3>
         <p>When you use our customer or Fashion Institute portal, we may process the details you provide, such as your name, email address, telephone number, delivery/contact address, order requests, garment measurements, appointment requests, course applications, learning activity, support messages and payment declarations. Staff records and business transaction records may also be processed for administration.</p>
         <h3>2. Why we use information</h3>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile, sendEmailVerification, sendPasswordResetEmail, reload, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import { ArrowLeft, LogOut, ShieldCheck, UserRound, Users, KeyRound, Menu, X, ChevronRight } from "lucide-react";
@@ -21,29 +21,27 @@ import RefundManagement from "./RefundManagement.jsx";
 import { recordAuditEvent } from "./auditLog.js";
 import SystemControlCentre from "./SystemControlCentre.jsx";
 import OperationsInsights from "./OperationsInsights.jsx";
+import QRCodeKit from "./QRCodeKit.jsx";
+import MaterialsInventory from "./MaterialsInventory.jsx";
+import PosShifts from "./PosShifts.jsx";
+import BackupStatus from "./BackupStatus.jsx";
+import ProductionDashboard from "./ProductionDashboard.jsx";
+import StaffRecords from "./StaffRecords.jsx";
+import DeliveryRecords from "./DeliveryRecords.jsx";
+import BusinessReports from "./BusinessReports.jsx";
+import MeasurementHistory from "./MeasurementHistory.jsx";
+import ProductionTasks from "./ProductionTasks.jsx";
+import BusinessSettings from "./BusinessSettings.jsx";
+import useBusinessConfig from "./useBusinessConfig.js";
+import { buildRevision } from "./measurementHistory.js";
+import QualityControl from "./QualityControl.jsx";
 import SupportConversation from "./SupportConversation.jsx";
 import ProductDetailModal from "./ProductDetailModal.jsx";
-
-const PRODUCTION_STAGES = [
-  ["received", "Order received"],
-  ["designer_review", "Designer review"],
-  ["awaiting_measurements", "Awaiting measurements"],
-  ["measurements_completed", "Measurements completed"],
-  ["awaiting_quotation_approval", "Awaiting quotation approval"],
-  ["awaiting_deposit", "Awaiting deposit"],
-  ["confirmed", "Order confirmed"],
-  ["fabric_preparation", "Fabric preparation"],
-  ["cutting", "Cutting"],
-  ["sewing", "Sewing"],
-  ["finishing", "Finishing"],
-  ["quality_control", "Quality control"],
-  ["ready_for_fitting", "Ready for fitting"],
-  ["alterations", "Alterations"],
-  ["completed", "Production completed"],
-  ["ready_for_collection", "Ready for collection"],
-  ["dispatched", "Dispatched"],
-  ["delivered", "Delivered"]
-];
+import CatalogueControls from "./CatalogueControls.jsx";
+import { DEFAULT_CATALOGUE_FILTERS, filterProducts, sortProducts, relatedProducts, findProductByCode } from "./catalogue.js";
+import PosScanInput from "./PosScanInput.jsx";
+import { PRODUCTION_STAGES, QC_GATED_STATUSES } from "./orderStages.js";
+import { AVAILABILITY, isPublic, planCatalogueSync, toPublicProduct } from "./publicProduct.js";
 
 const MEASUREMENT_PROFILES = {
   "General body profile": [["chest","Chest / bust circumference"],["waist","Natural waist"],["abdomen","Abdomen"],["hip","Full hip / seat"],["shoulder","Shoulder width"],["neck","Neck circumference"],["upperArm","Upper arm"],["wrist","Wrist"]],
@@ -183,7 +181,15 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
   });
   const [declarationReviewNotes, setDeclarationReviewNotes] = useState({});
   const [paymentForm, setPaymentForm] = useState({ orderId: "", amount: "", method: "Bank transfer", reference: "", note: "" });
+  const businessConfig = useBusinessConfig();
+  // keep form selections valid when the owner changes the option lists
+  useEffect(() => {
+    setAppointmentForm(f => businessConfig.appointmentTypes.includes(f.service) ? f : { ...f, service: businessConfig.appointmentTypes[0] });
+    setExpenseForm(f => businessConfig.expenseCategories.includes(f.category) ? f : { ...f, category: businessConfig.expenseCategories[0] });
+  }, [businessConfig]);
   const [products, setProducts] = useState([]);
+  const [catalogueFilters, setCatalogueFilters] = useState(DEFAULT_CATALOGUE_FILTERS);
+  const catalogueVisible = useMemo(() => sortProducts(filterProducts(products, catalogueFilters), catalogueFilters.sort), [products, catalogueFilters]);
   const [productsLoading, setProductsLoading] = useState(false);
   const [favouriteProductIds, setFavouriteProductIds] = useState([]);
   const [sales, setSales] = useState([]);
@@ -209,7 +215,7 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
   const [saleForm, setSaleForm] = useState({ customerName: "", paymentMethod: "Cash", amountPaid: "" });
   const [editingProductId, setEditingProductId] = useState("");
   const productFormRef = useRef(null);
-  const [productForm, setProductForm] = useState({ name: "", sku: "", category: "Custom clothing", description: "", price: "", costPrice: "", stock: "0", imageUrl: "", galleryImages: "", availableColors: "", fabricOptions: "", customizationOptions: "" });
+  const [productForm, setProductForm] = useState({ name: "", sku: "", category: "Custom clothing", description: "", price: "", costPrice: "", stock: "0", imageUrl: "", galleryImages: "", availableColors: "", fabricOptions: "", customizationOptions: "", availableSizes: "", featured: false, barcode: "", published: false, availability: "available" });
   const [productGallerySelection, setProductGallerySelection] = useState({});
   const [selectedProductDetail, setSelectedProductDetail] = useState(null);
   const [productImageFiles, setProductImageFiles] = useState([]);
@@ -648,8 +654,13 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
       if (editingMeasurementId) {
         const existing = measurements.find(item => item.id === editingMeasurementId);
         if (!existing || existing.customerUid !== user.uid || existing.entrySource === "designer") throw new Error("This measurement profile cannot be edited from your account.");
-        await updateDoc(doc(db, "measurements", editingMeasurementId), measurementData);
-        setMessage("Your measurement profile has been updated successfully.");
+        // Never overwrite silently: keep the previous values as an append-only revision (also enforced by firestore.rules).
+        const revision = buildRevision({ measurement: existing, fieldKeys: ALL_MEASUREMENT_FIELDS, user, role: "customer", reason: "Updated by customer" });
+        const batch = writeBatch(db);
+        batch.set(doc(db, "measurements", editingMeasurementId, "revisions", String(revision.revision)), { ...revision, createdAt: serverTimestamp() });
+        batch.update(doc(db, "measurements", editingMeasurementId), { ...measurementData, revision: revision.revision });
+        await batch.commit();
+        setMessage("Your measurement profile has been updated successfully. The previous values are kept in its revision history.");
       } else {
         await addDoc(collection(db, "measurements"), {
           customerUid: user.uid, customerName: user.displayName || profileForm.displayName || "",
@@ -912,6 +923,10 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
     setBusy(true); setError(""); setMessage("");
     try {
       const current = orders.find(item => item.id === id);
+      if (changes.status && changes.status !== current?.status && QC_GATED_STATUSES.includes(changes.status)) {
+        const approval = await getDoc(doc(db, "qualityApprovals", id));
+        if (!approval.exists()) throw new Error("Quality inspection approval is required before this order can be marked \"" + productionStageLabel(changes.status) + "\". Record an approved inspection in Quality Control first.");
+      }
       if (Object.prototype.hasOwnProperty.call(changes, "dueDate") && changes.dueDate) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(changes.dueDate) || Number.isNaN(Date.parse(changes.dueDate + "T00:00:00"))) {
           throw new Error("Enter a valid expected delivery date.");
@@ -1185,7 +1200,7 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
         appointmentTime: appointmentForm.appointmentTime, purpose: appointmentForm.purpose.trim(),
         status: "pending", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
       });
-      setAppointmentForm({ service: "Measurement", appointmentDate: "", appointmentTime: "", purpose: "" });
+      setAppointmentForm({ service: businessConfig.appointmentTypes[0], appointmentDate: "", appointmentTime: "", purpose: "" });
       setMessage("Appointment request submitted. The team will confirm your booking.");
       await loadAppointments();
     } catch (err) { setError(err.message || "Could not submit appointment request."); }
@@ -1795,17 +1810,17 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
     if (!popup) { setError("Please allow pop-ups for this site to print the order invoice."); return; }
     popup.document.open();
     popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${invoiceNumber}</title><style>
-      @page{size:A4 portrait;margin:16mm}*{box-sizing:border-box}body{margin:0;color:#241119;font:12px Arial,sans-serif}
-      main{max-width:760px;margin:0 auto}.brand{display:flex;gap:14px;align-items:center;border-bottom:3px solid #9a794d;padding-bottom:18px}
-      .mark{width:54px;height:54px;display:grid;place-items:center;background:#32151f;color:#d9bd82;font:22px Georgia,serif}
-      h1{font:700 21px Georgia,serif;letter-spacing:1.5px;margin:0 0 5px;color:#32151f}.brand p{font-size:9px;letter-spacing:2px;margin:0 0 6px;color:#98764b}
+      @page{size:A4 portrait;margin:16mm}*{box-sizing:border-box}body{margin:0;color:#171413;font:12px Arial,sans-serif}
+      main{max-width:760px;margin:0 auto}.brand{display:flex;gap:14px;align-items:center;border-bottom:3px solid #a55727;padding-bottom:18px}
+      .mark{width:54px;height:54px;display:grid;place-items:center;background:#1e1b19;color:#f57729;font:22px Georgia,serif}
+      h1{font:700 21px Georgia,serif;letter-spacing:1.5px;margin:0 0 5px;color:#1e1b19}.brand p{font-size:9px;letter-spacing:2px;margin:0 0 6px;color:#a55727}
       .brand small,.muted{color:#75696a;font-size:10px}.heading{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:24px 0 16px}
-      h2{font:700 16px Georgia,serif;letter-spacing:1.5px;margin:0}.heading strong{color:#795a30}
-      .details{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;margin-bottom:22px}.details div{border-bottom:1px solid #eee7dc;padding:8px 0}
+      h2{font:700 16px Georgia,serif;letter-spacing:1.5px;margin:0}.heading strong{color:#b1551b}
+      .details{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;margin-bottom:22px}.details div{border-bottom:1px solid #e8e5e2;padding:8px 0}
       .details span{display:block;color:#75696a;font-size:9px;margin-bottom:4px}.details b{font-size:11px;overflow-wrap:anywhere}
-      table{width:100%;border-collapse:collapse}th{background:#32151f;color:#f4e6c9;text-align:left;padding:10px}td{padding:12px 10px;border-bottom:1px solid #e9e0d4}th:last-child,td:last-child{text-align:right}
-      .totals{width:320px;max-width:100%;margin:18px 0 0 auto}.totals div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #eee7dc}.totals .balance{font-weight:bold;color:#32151f;border-top:2px solid #9a794d}
-      .note{margin-top:22px;padding:12px;background:#f8f4ed;color:#66585a;font-size:10px;line-height:1.6}.footer{text-align:center;border-top:1px dashed #bca77e;margin-top:28px;padding-top:18px;color:#75696a;font-size:10px}
+      table{width:100%;border-collapse:collapse}th{background:#1e1b19;color:#e5ded8;text-align:left;padding:10px}td{padding:12px 10px;border-bottom:1px solid #e2dedb}th:last-child,td:last-child{text-align:right}
+      .totals{width:320px;max-width:100%;margin:18px 0 0 auto}.totals div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #e8e5e2}.totals .balance{font-weight:bold;color:#1e1b19;border-top:2px solid #a55727}
+      .note{margin-top:22px;padding:12px;background:#f8f4ed;color:#66585a;font-size:10px;line-height:1.6}.footer{text-align:center;border-top:1px dashed #d37942;margin-top:28px;padding-top:18px;color:#75696a;font-size:10px}
       @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
     </style></head><body><main><header class="brand"><div class="mark">MF</div><div><h1>MR FOP FASHIONS</h1><p>COMPANY NIGERIA LIMITED</p><small>Crafted with purpose since 2010 · Ijebu Ode, Ogun State, Nigeria</small></div></header>
     <div class="heading"><h2>ORDER INVOICE / PAYMENT STATEMENT</h2><strong>${escapeText(invoiceNumber)}</strong></div>
@@ -1912,6 +1927,45 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
     }
   }
 
+  // The public catalogue shows a separate, sanitised copy of a product (no cost, stock, SKU or barcode). Keep it in the same batch as the product.
+  function syncPublicProduct(batch, productId, product) {
+    const ref = doc(db, "publicProducts", productId);
+    if (isPublic(product)) batch.set(ref, toPublicProduct(product, serverTimestamp())); else batch.delete(ref);
+  }
+
+  async function setProductArchived(product, archived) {
+    if (!claims.superAdmin || !product?.id) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, "products", product.id), { active: !archived, updatedAt: serverTimestamp() });
+      syncPublicProduct(batch, product.id, { ...product, active: !archived });
+      await batch.commit();
+      await recordAuditEvent({ user, claims, action: archived ? "product_archived" : "product_restored", entityType: "product", entityId: product.id, summary: product.name + (archived ? " archived (removed from the public catalogue)." : " restored.") });
+      setMessage(product.name + (archived ? " has been archived and hidden from customers and the public catalogue." : " has been restored."));
+      await loadProducts();
+    } catch (err) { setError(err.message || "Could not change the product status."); }
+    finally { setBusy(false); }
+  }
+
+  async function syncPublicCatalogue() {
+    if (!claims.superAdmin) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const existing = await getDocs(collection(db, "publicProducts"));
+      const plan = planCatalogueSync(products, existing.docs.map(item => item.id));
+      for (let i = 0; i < plan.length; i += 200) {
+        const batch = writeBatch(db);
+        plan.slice(i, i + 200).forEach(step => step.op === "set" ? syncPublicProduct(batch, step.id, products.find(item => item.id === step.id)) : batch.delete(doc(db, "publicProducts", step.id)));
+        await batch.commit();
+      }
+      const sets = plan.filter(step => step.op === "set").length, deletes = plan.length - sets;
+      await recordAuditEvent({ user, claims, action: "public_catalogue_synced", entityType: "product", entityId: "publicProducts", summary: sets + " published, " + deletes + " removed." });
+      setMessage("Public catalogue synchronised: " + sets + " product(s) published, " + deletes + " removed.");
+    } catch (err) { setError(err.message || "Could not synchronise the public catalogue."); }
+    finally { setBusy(false); }
+  }
+
   async function createProduct(e) {
     e.preventDefault();
     if (!claims.superAdmin) return;
@@ -1926,21 +1980,26 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
       const parseOptions = value => value.split(",").map(item => item.trim()).filter(Boolean);
       const galleryImages = parseOptions(productForm.galleryImages);
       const availableColors = parseOptions(productForm.availableColors);
+      const availableSizes = parseOptions(productForm.availableSizes);
+      const barcode = String(productForm.barcode || "").trim().slice(0, 64);
+      if (barcode && products.some(item => item.barcode === barcode && item.id !== (typeof editingProductId === "string" ? editingProductId : ""))) throw new Error("Another product already uses this barcode. Barcodes must be unique.");
       const fabricOptions = parseOptions(productForm.fabricOptions);
       const customizationOptions = parseOptions(productForm.customizationOptions);
       if (!Number.isFinite(price) || price < 0) throw new Error("Enter a valid selling price.");
       if (!Number.isFinite(costPrice) || costPrice < 0) throw new Error("Enter a valid product cost price.");
       if (!Number.isInteger(stock) || stock < 0) throw new Error("Opening stock must be a whole number of zero or more.");
-      if (galleryImages.length > 8 || availableColors.length > 12 || fabricOptions.length > 12 || customizationOptions.length > 12) throw new Error("Use no more than 8 gallery images and 12 options in each other list.");
+      if (galleryImages.length > 8 || availableColors.length > 12 || availableSizes.length > 12 || fabricOptions.length > 12 || customizationOptions.length > 12) throw new Error("Use no more than 8 gallery images and 12 options in each other list.");
       if ([productForm.imageUrl.trim(), ...galleryImages].some(url => url && !/^https:\/\//i.test(url))) throw new Error("Product and gallery images must use HTTPS URLs.");
       const productRef = doc(collection(db, "products"));
       const batch = writeBatch(db);
-      batch.set(productRef, {
+      const productData = {
         name, sku, category: productForm.category, description: productForm.description.trim(),
         price, costPrice, currency: "NGN", stock, imageUrl: productForm.imageUrl.trim(),
-        galleryImages, availableColors, fabricOptions, customizationOptions, active: true,
+        galleryImages, availableColors, fabricOptions, customizationOptions, availableSizes, featured: !!productForm.featured, barcode, published: !!productForm.published, availability: productForm.availability, active: true,
         createdAt: serverTimestamp(), updatedAt: serverTimestamp(), createdBy: user.uid
-      });
+      };
+      batch.set(productRef, productData);
+      syncPublicProduct(batch, productRef.id, productData);
       if (stock > 0) {
         const openingMovementRef = doc(collection(db, "inventoryMovements"));
         batch.set(openingMovementRef, {
@@ -1951,7 +2010,7 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
       }
       await batch.commit();
       await recordAuditEvent({ user, claims, action: "inventory_stock_adjusted", entityType: "product", entityId: productRef.id, summary: "Created " + name + " with opening stock of " + stock + " units." });
-      setProductForm({ name: "", sku: "", category: "Custom clothing", description: "", price: "", costPrice: "", stock: "0", imageUrl: "", galleryImages: "", availableColors: "", fabricOptions: "", customizationOptions: "" });
+      setProductForm({ name: "", sku: "", category: "Custom clothing", description: "", price: "", costPrice: "", stock: "0", imageUrl: "", galleryImages: "", availableColors: "", fabricOptions: "", customizationOptions: "", availableSizes: "", featured: false, barcode: "", published: false, availability: "available" });
       setProductImageFiles([]);
       setMessage("Product added to inventory successfully.");
       await loadProducts();
@@ -1966,7 +2025,7 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
 
   function startProductEdit(product) {
     setEditingProductId(product.id);
-    setProductForm({ name: product.name || "", sku: product.sku || "", category: product.category || "Other", description: product.description || "", price: String(product.price ?? ""), costPrice: String(product.costPrice ?? ""), stock: String(product.stock ?? 0), imageUrl: product.imageUrl || "", galleryImages: (product.galleryImages || []).join(", "), availableColors: (product.availableColors || []).join(", "), fabricOptions: (product.fabricOptions || []).join(", "), customizationOptions: (product.customizationOptions || []).join(", ") });
+    setProductForm({ name: product.name || "", sku: product.sku || "", category: product.category || "Other", description: product.description || "", price: String(product.price ?? ""), costPrice: String(product.costPrice ?? ""), stock: String(product.stock ?? 0), imageUrl: product.imageUrl || "", galleryImages: (product.galleryImages || []).join(", "), availableColors: (product.availableColors || []).join(", "), fabricOptions: (product.fabricOptions || []).join(", "), customizationOptions: (product.customizationOptions || []).join(", "), availableSizes: (product.availableSizes || []).join(", "), featured: !!product.featured, barcode: product.barcode || "", published: product.published === true, availability: product.availability || "available" });
     setError(""); setMessage("Editing " + (product.name || "product") + ". Update the details in the form above.");
   }
 
@@ -1984,13 +2043,20 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
       const parseOptions = value => value.split(",").map(item => item.trim()).filter(Boolean);
       const galleryImages = parseOptions(productForm.galleryImages);
       const availableColors = parseOptions(productForm.availableColors);
+      const availableSizes = parseOptions(productForm.availableSizes);
+      const barcode = String(productForm.barcode || "").trim().slice(0, 64);
+      if (barcode && products.some(item => item.barcode === barcode && item.id !== (typeof editingProductId === "string" ? editingProductId : ""))) throw new Error("Another product already uses this barcode. Barcodes must be unique.");
       const fabricOptions = parseOptions(productForm.fabricOptions);
       const customizationOptions = parseOptions(productForm.customizationOptions);
-      if (galleryImages.length > 8 || availableColors.length > 12 || fabricOptions.length > 12 || customizationOptions.length > 12) throw new Error("Use no more than 8 gallery images and 12 options in each other list.");
+      if (galleryImages.length > 8 || availableColors.length > 12 || availableSizes.length > 12 || fabricOptions.length > 12 || customizationOptions.length > 12) throw new Error("Use no more than 8 gallery images and 12 options in each other list.");
       if ([productForm.imageUrl.trim(), ...galleryImages].some(url => url && !/^https:\/\//i.test(url))) throw new Error("Product and gallery images must use HTTPS URLs.");
-      await updateDoc(doc(db, "products", editingProductId), { name, sku, category: productForm.category, description: productForm.description.trim(), price, costPrice, imageUrl: productForm.imageUrl.trim(), galleryImages, availableColors, fabricOptions, customizationOptions, updatedAt: serverTimestamp() });
+      const productChanges = { name, sku, category: productForm.category, description: productForm.description.trim(), price, costPrice, imageUrl: productForm.imageUrl.trim(), galleryImages, availableColors, fabricOptions, customizationOptions, availableSizes, featured: !!productForm.featured, barcode, published: !!productForm.published, availability: productForm.availability, updatedAt: serverTimestamp() };
+      const batch = writeBatch(db);
+      batch.update(doc(db, "products", editingProductId), productChanges);
+      syncPublicProduct(batch, editingProductId, { ...(products.find(item => item.id === editingProductId) || {}), ...productChanges });
+      await batch.commit();
       setEditingProductId("");
-      setProductForm({ name: "", sku: "", category: "Custom clothing", description: "", price: "", costPrice: "", stock: "0", imageUrl: "", galleryImages: "", availableColors: "", fabricOptions: "", customizationOptions: "" });
+      setProductForm({ name: "", sku: "", category: "Custom clothing", description: "", price: "", costPrice: "", stock: "0", imageUrl: "", galleryImages: "", availableColors: "", fabricOptions: "", customizationOptions: "", availableSizes: "", featured: false, barcode: "", published: false, availability: "available" });
       setProductImageFiles([]);
       setMessage("Product details updated successfully. Stock quantity was not changed.");
       await loadProducts();
@@ -2060,19 +2126,30 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
     finally { setSalesLoading(false); }
   }
 
+  function addProductToCart(product, quantity) {
+    const existing = saleCart.find(item => item.productId === product.id);
+    const nextQuantity = quantity + (existing?.quantity || 0);
+    if (nextQuantity > Number(product.stock || 0)) { setError("The requested quantity exceeds the available stock (" + Number(product.stock || 0) + " of " + product.name + ")."); return false; }
+    setError("");
+    setSaleCart(current => existing
+      ? current.map(item => item.productId === product.id ? { ...item, quantity: nextQuantity } : item)
+      : [...current, { productId: product.id, name: product.name, sku: product.sku, price: Number(product.price || 0), quantity }]);
+    return true;
+  }
+
   function addSaleItem() {
     const product = products.find(item => item.id === saleProductId);
     const quantity = Number(saleQuantity);
     if (!product) { setError("Select a product to add to the sale."); return; }
     if (!Number.isInteger(quantity) || quantity < 1) { setError("Enter a whole-number quantity greater than zero."); return; }
-    const existing = saleCart.find(item => item.productId === product.id);
-    const nextQuantity = quantity + (existing?.quantity || 0);
-    if (nextQuantity > Number(product.stock || 0)) { setError("The requested quantity exceeds the available stock."); return; }
-    setError("");
-    setSaleCart(current => existing
-      ? current.map(item => item.productId === product.id ? { ...item, quantity: nextQuantity } : item)
-      : [...current, { productId: product.id, name: product.name, sku: product.sku, price: Number(product.price || 0), quantity }]);
-    setSaleProductId(""); setSaleQuantity("1");
+    if (addProductToCart(product, quantity)) { setSaleProductId(""); setSaleQuantity("1"); }
+  }
+
+  function scanSaleCode(code) {
+    const product = findProductByCode(products, code);
+    if (!product) { setError("No active product matches the code \"" + code + "\"."); return; }
+    if (Number(product.stock || 0) <= 0) { setError(product.name + " is out of stock."); return; }
+    addProductToCart(product, 1);
   }
 
   async function completeSale(e) {
@@ -2312,7 +2389,7 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
   const financeTrend=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);const key=localDateString(d);const revenue=sales.filter(x=>x.createdAt?.toDate&&localDateString(x.createdAt.toDate())===key).reduce((n,x)=>n+Number(x.total||0),0);const expense=expenses.filter(x=>x.expenseDate===key).reduce((n,x)=>n+Number(x.amount||0),0);return {label:d.toLocaleDateString("en-NG",{weekday:"short"}),revenue,expense};});
   const visibleExpenses=expenses.filter(x=>(!expenseSearch||(x.title+" "+x.note+" "+x.category).toLowerCase().includes(expenseSearch.toLowerCase()))&&(expenseCategoryFilter==="All"||x.category===expenseCategoryFilter));
   function exportFinanceCSV(){const periodLabel=financePeriod==="custom"?(financeStart+" to "+financeEnd):financePeriod;const rows=[["MR FOP FASHIONS FINANCIAL REPORT"],["Period",periodLabel],[],["Metric","NGN"],["Sales revenue",financeRevenue],["Cash received",financeReceived],["Cost of goods sold",financeCOGS],["Gross profit",financeGross],["Expenses",financeExpenseTotal],["Estimated net profit",financeNet],[],["Expense","Category","Date","Method","Amount","Note"],...financeExpenses.map(x=>[x.title,x.category,x.expenseDate,x.method,x.amount,x.note||""])];const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n");const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="MR-FOP-Financial-Report.csv";a.click();URL.revokeObjectURL(url);}
-  function printFinanceReport(){const w=window.open("","_blank");if(!w){setError("Allow pop-ups to print the report.");return;}const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));const periodLabel=financePeriod==="custom"?(financeStart+" to "+financeEnd):financePeriod;const html="<html><head><title>MR FOP Financial Report</title><style>body{font:12px Arial;padding:25px;color:#32151f}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left}</style></head><body><h1>MR FOP FASHIONS</h1><h2>Financial report</h2><p>Reporting period: "+esc(periodLabel)+"</p><p>Revenue: ₦"+financeRevenue.toLocaleString("en-NG")+" · Gross profit: ₦"+financeGross.toLocaleString("en-NG")+" · Expenses: ₦"+financeExpenseTotal.toLocaleString("en-NG")+" · Net profit: ₦"+financeNet.toLocaleString("en-NG")+"</p><table><tr><th>Expense</th><th>Category</th><th>Date</th><th>Method</th><th>Amount</th></tr>"+financeExpenses.map(x=>"<tr><td>"+esc(x.title)+"</td><td>"+esc(x.category)+"</td><td>"+esc(x.expenseDate)+"</td><td>"+esc(x.method)+"</td><td>₦"+Number(x.amount||0).toLocaleString("en-NG")+"</td></tr>").join("")+"</table><script>window.onload=function(){window.print()}<\\/script></body></html>";w.document.write(html);w.document.close();}
+  function printFinanceReport(){const w=window.open("","_blank");if(!w){setError("Allow pop-ups to print the report.");return;}const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));const periodLabel=financePeriod==="custom"?(financeStart+" to "+financeEnd):financePeriod;const html="<html><head><title>MR FOP Financial Report</title><style>body{font:12px Arial;padding:25px;color:#1e1b19}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #dddddd;text-align:left}</style></head><body><h1>MR FOP FASHIONS</h1><h2>Financial report</h2><p>Reporting period: "+esc(periodLabel)+"</p><p>Revenue: ₦"+financeRevenue.toLocaleString("en-NG")+" · Gross profit: ₦"+financeGross.toLocaleString("en-NG")+" · Expenses: ₦"+financeExpenseTotal.toLocaleString("en-NG")+" · Net profit: ₦"+financeNet.toLocaleString("en-NG")+"</p><table><tr><th>Expense</th><th>Category</th><th>Date</th><th>Method</th><th>Amount</th></tr>"+financeExpenses.map(x=>"<tr><td>"+esc(x.title)+"</td><td>"+esc(x.category)+"</td><td>"+esc(x.expenseDate)+"</td><td>"+esc(x.method)+"</td><td>₦"+Number(x.amount||0).toLocaleString("en-NG")+"</td></tr>").join("")+"</table><script>window.onload=function(){window.print()}<\\/script></body></html>";w.document.write(html);w.document.close();}
   const filteredCustomers = customers.filter(item => [item.displayName, item.email, item.phone].some(value => (value || "").toLowerCase().includes(customerSearch.trim().toLowerCase())));
   const activeProductionCount = orders.filter(order => !["delivered", "cancelled"].includes(order.status)).length;
   const completedOrderCount = orders.filter(order => ["completed", "ready_for_collection", "dispatched", "delivered"].includes(order.status)).length;
@@ -2426,12 +2503,12 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
           <MeasurementGuide garmentType={measurementForm.garmentType} />
 
           <p className="portal-hint">Enter measurements with a flexible tape measure. Keep the tape comfortably fitted, not tight. A designer should confirm measurements before garment production.</p>
-          <button type="button" onClick={()=>{setAppointmentForm(current=>({...current,service:"Measurement",purpose:`Please verify my ${measurementForm.garmentType.toLowerCase()} measurements${measurementForm.profileName.trim() ? ` (${measurementForm.profileName.trim()})` : ""} in person.`}));document.getElementById("customer-appointments")?.scrollIntoView({behavior:"smooth",block:"start"});setMessage("Choose your preferred date and time in the appointment form. The team must confirm the booking.");}}>Request in-person measurement verification</button>
+          <button type="button" onClick={()=>{setAppointmentForm(current=>({...current,service:(businessConfig.appointmentTypes.find(t=>/measure/i.test(t))||businessConfig.appointmentTypes[0]),purpose:`Please verify my ${measurementForm.garmentType.toLowerCase()} measurements${measurementForm.profileName.trim() ? ` (${measurementForm.profileName.trim()})` : ""} in person.`}));document.getElementById("customer-appointments")?.scrollIntoView({behavior:"smooth",block:"start"});setMessage("Choose your preferred date and time in the appointment form. The team must confirm the booking.");}}>Request in-person measurement verification</button>
           <label>Notes<textarea value={measurementForm.notes} onChange={e=>setMeasurementForm({...measurementForm,notes:e.target.value})} placeholder="Optional fitting notes"/></label>
           <button className="portal-submit" disabled={busy}>{busy ? "Saving…" : editingMeasurementId ? "Update measurement profile" : "Save measurement profile"}</button>
           {editingMeasurementId && <button type="button" className="portal-submit secondary" disabled={busy} onClick={cancelMeasurementEdit}>Cancel editing</button>}
         </form>
-        {measurementsLoading ? <p className="staff-empty">Loading your measurements…</p> : measurements.length ? <div className="measurement-list">{measurements.map(item=><article className="appointment-card" key={item.id}><strong>{item.profileName || item.garmentType || "Saved measurements"}</strong><span>{item.garmentType || "General profile"} · {item.entrySource === "designer" ? "Recorded by MR FOP" : "Submitted by you"} · {item.createdAt?.toDate ? item.createdAt.toDate().toLocaleDateString("en-NG") : "Date not available"} · centimetres</span><p><strong>Review status:</strong> {item.verificationStatus === "verified" ? "Verified by designer" : item.verificationStatus === "revision-needed" ? "Revision requested" : "Awaiting designer review"}</p>{item.verificationNote && <p><strong>Designer feedback:</strong> {item.verificationNote}</p>}<div className="measurement-values">{ALL_MEASUREMENT_FIELDS.filter(key=>item[key]!==null&&item[key]!==undefined&&item[key]!=="").map(key=><span key={key}>{key.replace(/[A-Z]/g," $&").replace(/^./,c=>c.toUpperCase())}: {item[key]} cm</span>)}</div>{item.notes&&<p>{item.notes}</p>}{item.entrySource !== "designer" && <div className="row-actions"><button type="button" disabled={busy} onClick={()=>editMeasurementProfile(item)}>Edit profile</button><button type="button" disabled={busy} onClick={()=>deleteMeasurementProfile(item)}>Delete profile</button><button type="button" onClick={()=>reuseMeasurementProfile(item)}>Reuse as new profile</button></div>}</article>)}</div> : <p className="staff-empty">You have not saved any measurements yet.</p>}
+        {measurementsLoading ? <p className="staff-empty">Loading your measurements…</p> : measurements.length ? <div className="measurement-list">{measurements.map(item=><article className="appointment-card" key={item.id}><strong>{item.profileName || item.garmentType || "Saved measurements"}</strong><span>{item.garmentType || "General profile"} · {item.entrySource === "designer" ? "Recorded by MR FOP" : "Submitted by you"} · {item.createdAt?.toDate ? item.createdAt.toDate().toLocaleDateString("en-NG") : "Date not available"} · centimetres</span><p><strong>Review status:</strong> {item.verificationStatus === "verified" ? "Verified by designer" : item.verificationStatus === "revision-needed" ? "Revision requested" : "Awaiting designer review"}</p>{item.verificationNote && <p><strong>Designer feedback:</strong> {item.verificationNote}</p>}<div className="measurement-values">{ALL_MEASUREMENT_FIELDS.filter(key=>item[key]!==null&&item[key]!==undefined&&item[key]!=="").map(key=><span key={key}>{key.replace(/[A-Z]/g," $&").replace(/^./,c=>c.toUpperCase())}: {item[key]} cm</span>)}</div>{item.notes&&<p>{item.notes}</p>}{item.entrySource !== "designer" && <div className="row-actions"><button type="button" disabled={busy} onClick={()=>editMeasurementProfile(item)}>Edit profile</button><button type="button" disabled={busy} onClick={()=>deleteMeasurementProfile(item)}>Delete profile</button><button type="button" onClick={()=>reuseMeasurementProfile(item)}>Reuse as new profile</button></div>}<MeasurementHistory measurement={item} fieldKeys={ALL_MEASUREMENT_FIELDS} user={user} claims={claims} onChanged={loadMeasurements}/></article>)}</div> : <p className="staff-empty">You have not saved any measurements yet.</p>}
       </section>}
       {!claims.superAdmin && !claims.staffRole && <section className="customer-management customer-self-service">
         <div className="customer-management-heading"><div><h3>Fashion Institute</h3><p>Enquire about courses and practical training</p></div><button type="button" onClick={loadTrainingEnquiries} disabled={trainingLoading}>{trainingLoading ? "Loading…" : "Refresh enquiries"}</button></div>
@@ -2474,7 +2551,7 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
         {(claims.superAdmin || claims.staffRole) && <AppointmentCalendar appointments={appointments} />}
         {!claims.staffRole && !claims.superAdmin && <form id="customer-appointments" className="portal-form appointment-form" onSubmit={bookAppointment}>
           <h4>Request an appointment</h4>
-          <label>Appointment type<select value={appointmentForm.service} onChange={e=>setAppointmentForm({...appointmentForm,service:e.target.value})}><option>Measurement</option><option>Fitting</option><option>Consultation</option><option>Collection</option><option>Delivery</option></select></label>
+          <label>Appointment type<select value={appointmentForm.service} onChange={e=>setAppointmentForm({...appointmentForm,service:e.target.value})}>{businessConfig.appointmentTypes.map(t=><option key={t}>{t}</option>)}</select></label>
           <label>Preferred date<input type="date" min={localDateString()} required value={appointmentForm.appointmentDate} onChange={e=>setAppointmentForm({...appointmentForm,appointmentDate:e.target.value})}/></label>
           <label>Preferred time<input type="time" required value={appointmentForm.appointmentTime} onChange={e=>setAppointmentForm({...appointmentForm,appointmentTime:e.target.value})}/></label>
           <label>Additional details<textarea value={appointmentForm.purpose} onChange={e=>setAppointmentForm({...appointmentForm,purpose:e.target.value})} placeholder="Tell us what you need…"/></label>
@@ -2620,6 +2697,7 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
         <form className="portal-form pos-form" onSubmit={completeSale}>
           <h4>New sale</h4>
           <label>Customer name (optional)<input value={saleForm.customerName} onChange={e=>setSaleForm({...saleForm,customerName:e.target.value})} placeholder="Leave blank for walk-in customer"/></label>
+          <PosScanInput onScan={scanSaleCode}/>
           <div className="pos-add-row"><label>Product<select value={saleProductId} onChange={e=>setSaleProductId(e.target.value)}><option value="">Select product</option>{products.filter(product=>product.active !== false && Number(product.stock || 0) > 0).map(product=><option key={product.id} value={product.id}>{product.name} — {product.sku} · {Number(product.stock || 0)} available</option>)}</select></label><label>Qty<input type="number" min="1" step="1" value={saleQuantity} onChange={e=>setSaleQuantity(e.target.value)}/></label><button type="button" onClick={addSaleItem}>Add item</button></div>
           {saleCart.length ? <div className="pos-cart">{saleCart.map(item=><div className="pos-cart-row" key={item.productId}><div><strong>{item.name}</strong><span>{item.sku} · {item.quantity} × ₦{item.price.toLocaleString("en-NG")}</span></div><b>₦{(item.quantity*item.price).toLocaleString("en-NG")}</b><button type="button" onClick={()=>setSaleCart(items=>items.filter(row=>row.productId!==item.productId))}>Remove</button></div>)}</div> : <p className="staff-empty">No products added to this sale yet.</p>}
           <div className="pos-total"><span>Sale total</span><strong>₦{saleCart.reduce((sum,item)=>sum+item.quantity*item.price,0).toLocaleString("en-NG")}</strong></div>
@@ -2635,7 +2713,7 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
         </div>
         <h4 className="pos-history-title">Sales history</h4>
         {salesLoading ? <p className="staff-empty">Loading sales…</p> : sales.length ? <div className="pos-history">{sales.map(sale=><article className="pos-sale-card" key={sale.id}><div><strong>{sale.receiptNumber}</strong><span>{sale.customerName} · {sale.paymentMethod}</span></div><b>₦{Number(sale.total||0).toLocaleString("en-NG")}</b><small>{sale.items?.map(item=>item.name+" × "+item.quantity).join(", ")} · {sale.paymentStatus} · Profit ₦{Number(sale.grossProfit||0).toLocaleString("en-NG")}</small><button type="button" className="receipt-open-button" onClick={()=>setSelectedReceipt(sale)}>View / print receipt</button></article>)}</div> : <p className="staff-empty">No sales recorded yet.</p>}
-        {selectedReceipt && <div ref={receiptDialogRef} className="receipt-overlay" role="dialog" aria-modal="true" aria-label="Sales receipt" tabIndex="-1"><div className="receipt-panel"><div className="receipt-actions"><button type="button" onClick={()=>{const receipt=document.querySelector(".receipt-print");if(!receipt)return;const printWindow=window.open("","_blank","width=900,height=700");if(!printWindow){setError("Please allow pop-ups for this site to print the receipt.");return;}printWindow.document.open();printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>MR FOP FASHIONS Receipt</title><style>@page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}body{margin:0;background:#fff;color:#241119;font:12px Arial,sans-serif}.receipt-print{width:100%;max-width:760px;margin:0 auto;padding:0}.receipt-header{display:flex;align-items:center;gap:14px;border-bottom:2px solid #9a794d;padding-bottom:17px}.receipt-monogram{width:54px;height:54px;display:grid;place-items:center;background:#32151f;color:#d9bd82;font:22px Georgia,serif}.receipt-header h2{font:700 20px Georgia,serif;letter-spacing:1.5px;margin:0 0 4px;color:#32151f}.receipt-header p{font-size:9px;letter-spacing:2px;margin:0 0 6px;color:#98764b}.receipt-header small{font-size:9px;color:#6d6260}.receipt-title{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:22px 0 14px}.receipt-title h3{font:700 15px Georgia,serif;letter-spacing:2px;margin:0}.receipt-title strong{font-size:11px;color:#8b6637}.receipt-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-bottom:18px}.receipt-meta p,.receipt-totals p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:7px 0;border-bottom:1px solid #eee7dc;font-size:10px}.receipt-meta span,.receipt-totals span{color:#786b68}.receipt-meta b,.receipt-totals b{text-align:right}.receipt-items{width:100%;border-collapse:collapse;font-size:10px}.receipt-items th{background:#32151f;color:#f4e6c9;text-align:left;padding:9px 6px}.receipt-items td{padding:10px 6px;border-bottom:1px solid #e9e0d4;vertical-align:top}.receipt-items td:not(:first-child),.receipt-items th:not(:first-child){text-align:right;white-space:nowrap}.receipt-items td small{display:block;color:#8a7c76;font-size:8px;margin-top:3px}.receipt-totals{width:300px;max-width:100%;margin:16px 0 0 auto}.receipt-totals p{font-size:11px;padding:8px 0}.receipt-payment-status{border-top:1px solid #9a794d;margin-top:5px;padding-top:12px}.receipt-footer{display:grid;gap:6px;text-align:center;border-top:1px dashed #bca77e;margin-top:24px;padding-top:18px}.receipt-footer strong{font:16px Georgia,serif;color:#32151f}.receipt-footer span,.receipt-footer small{font-size:9px;color:#786b68}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>${receipt.outerHTML}<script>window.onload=()=>{window.focus();window.print()}<\/script></body></html>`);printWindow.document.close();}}>Print / Save as PDF</button><button type="button" onClick={()=>setSelectedReceipt(null)}>Close</button></div><div className="receipt-print"><header className="receipt-header"><div className="receipt-monogram">MF</div><div><h2>MR FOP FASHIONS</h2><p>COMPANY NIGERIA LIMITED</p><small>Crafted with purpose since 2010 · Ijebu Ode, Ogun State, Nigeria</small></div></header><div className="receipt-title"><h3>SALES RECEIPT</h3><strong>{selectedReceipt.receiptNumber || "Receipt"}</strong></div><div className="receipt-meta"><p><span>Date</span><b>{selectedReceipt.createdAt?.toDate ? selectedReceipt.createdAt.toDate().toLocaleString("en-NG") : "Date not available"}</b></p><p><span>Customer</span><b>{selectedReceipt.customerName || "Walk-in customer"}</b></p><p><span>Payment method</span><b>{selectedReceipt.paymentMethod || "Not recorded"}</b></p></div><table className="receipt-items"><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>{(selectedReceipt.items || []).map((item,index)=><tr key={item.productId || index}><td>{item.name}{item.sku ? <small>SKU: {item.sku}</small> : null}</td><td>{item.quantity}</td><td>₦{Number(item.unitPrice || 0).toLocaleString("en-NG")}</td><td>₦{Number(item.lineTotal ?? item.quantity*item.unitPrice ?? 0).toLocaleString("en-NG")}</td></tr>)}</tbody></table><div className="receipt-totals"><p><span>Subtotal</span><b>₦{Number(selectedReceipt.subtotal ?? selectedReceipt.total ?? 0).toLocaleString("en-NG")}</b></p><p><span>Total</span><b>₦{Number(selectedReceipt.total || 0).toLocaleString("en-NG")}</b></p><p><span>Amount paid</span><b>₦{Number(selectedReceipt.amountPaid || 0).toLocaleString("en-NG")}</b></p><p><span>Balance</span><b>₦{Number(selectedReceipt.balance || 0).toLocaleString("en-NG")}</b></p><p className="receipt-payment-status"><span>Payment status</span><b>{String(selectedReceipt.paymentStatus || "unpaid").replace("_"," ").toUpperCase()}</b></p></div><footer className="receipt-footer"><strong>Thank you for choosing MR FOP FASHIONS.</strong><span>We appreciate your patronage.</span><small>For enquiries: +234 805 547 2913</small></footer></div></div></div>}
+        {selectedReceipt && <div ref={receiptDialogRef} className="receipt-overlay" role="dialog" aria-modal="true" aria-label="Sales receipt" tabIndex="-1"><div className="receipt-panel"><div className="receipt-actions"><button type="button" onClick={()=>{const receipt=document.querySelector(".receipt-print");if(!receipt)return;const printWindow=window.open("","_blank","width=900,height=700");if(!printWindow){setError("Please allow pop-ups for this site to print the receipt.");return;}printWindow.document.open();printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>MR FOP FASHIONS Receipt</title><style>@page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}body{margin:0;background:#ffffff;color:#171413;font:12px Arial,sans-serif}.receipt-print{width:100%;max-width:760px;margin:0 auto;padding:0}.receipt-header{display:flex;align-items:center;gap:14px;border-bottom:2px solid #a55727;padding-bottom:17px}.receipt-monogram{width:54px;height:54px;display:grid;place-items:center;background:#1e1b19;color:#f57729;font:22px Georgia,serif}.receipt-header h2{font:700 20px Georgia,serif;letter-spacing:1.5px;margin:0 0 4px;color:#1e1b19}.receipt-header p{font-size:9px;letter-spacing:2px;margin:0 0 6px;color:#a55727}.receipt-header small{font-size:9px;color:#6d6260}.receipt-title{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:22px 0 14px}.receipt-title h3{font:700 15px Georgia,serif;letter-spacing:2px;margin:0}.receipt-title strong{font-size:11px;color:#b1541b}.receipt-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-bottom:18px}.receipt-meta p,.receipt-totals p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:7px 0;border-bottom:1px solid #e8e5e2;font-size:10px}.receipt-meta span,.receipt-totals span{color:#786b68}.receipt-meta b,.receipt-totals b{text-align:right}.receipt-items{width:100%;border-collapse:collapse;font-size:10px}.receipt-items th{background:#1e1b19;color:#e5ded8;text-align:left;padding:9px 6px}.receipt-items td{padding:10px 6px;border-bottom:1px solid #e2dedb;vertical-align:top}.receipt-items td:not(:first-child),.receipt-items th:not(:first-child){text-align:right;white-space:nowrap}.receipt-items td small{display:block;color:#8a7c76;font-size:8px;margin-top:3px}.receipt-totals{width:300px;max-width:100%;margin:16px 0 0 auto}.receipt-totals p{font-size:11px;padding:8px 0}.receipt-payment-status{border-top:1px solid #a55727;margin-top:5px;padding-top:12px}.receipt-footer{display:grid;gap:6px;text-align:center;border-top:1px dashed #d37942;margin-top:24px;padding-top:18px}.receipt-footer strong{font:16px Georgia,serif;color:#1e1b19}.receipt-footer span,.receipt-footer small{font-size:9px;color:#786b68}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>${receipt.outerHTML}<script>window.onload=()=>{window.focus();window.print()}<\/script></body></html>`);printWindow.document.close();}}>Print / Save as PDF</button><button type="button" onClick={()=>setSelectedReceipt(null)}>Close</button></div><div className="receipt-print"><header className="receipt-header"><div className="receipt-monogram">MF</div><div><h2>MR FOP FASHIONS</h2><p>COMPANY NIGERIA LIMITED</p><small>Crafted with purpose since 2010 · Ijebu Ode, Ogun State, Nigeria</small></div></header><div className="receipt-title"><h3>SALES RECEIPT</h3><strong>{selectedReceipt.receiptNumber || "Receipt"}</strong></div><div className="receipt-meta"><p><span>Date</span><b>{selectedReceipt.createdAt?.toDate ? selectedReceipt.createdAt.toDate().toLocaleString("en-NG") : "Date not available"}</b></p><p><span>Customer</span><b>{selectedReceipt.customerName || "Walk-in customer"}</b></p><p><span>Payment method</span><b>{selectedReceipt.paymentMethod || "Not recorded"}</b></p></div><table className="receipt-items"><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>{(selectedReceipt.items || []).map((item,index)=><tr key={item.productId || index}><td>{item.name}{item.sku ? <small>SKU: {item.sku}</small> : null}</td><td>{item.quantity}</td><td>₦{Number(item.unitPrice || 0).toLocaleString("en-NG")}</td><td>₦{Number(item.lineTotal ?? item.quantity*item.unitPrice ?? 0).toLocaleString("en-NG")}</td></tr>)}</tbody></table><div className="receipt-totals"><p><span>Subtotal</span><b>₦{Number(selectedReceipt.subtotal ?? selectedReceipt.total ?? 0).toLocaleString("en-NG")}</b></p><p><span>Total</span><b>₦{Number(selectedReceipt.total || 0).toLocaleString("en-NG")}</b></p><p><span>Amount paid</span><b>₦{Number(selectedReceipt.amountPaid || 0).toLocaleString("en-NG")}</b></p><p><span>Balance</span><b>₦{Number(selectedReceipt.balance || 0).toLocaleString("en-NG")}</b></p><p className="receipt-payment-status"><span>Payment status</span><b>{String(selectedReceipt.paymentStatus || "unpaid").replace("_"," ").toUpperCase()}</b></p></div><footer className="receipt-footer"><strong>Thank you for choosing MR FOP FASHIONS.</strong><span>We appreciate your patronage.</span><small>For enquiries: +234 805 547 2913</small></footer></div></div></div>}
       </section>}
       {(claims.superAdmin || claims.staffRole === "finance") && <section className="finance-management">
         <div className="customer-management-heading"><div><h3>Financial Management</h3><p>Business performance, cash flow and expense reporting</p></div><button type="button" onClick={()=>Promise.all([loadSales(),loadExpenses()])}>Refresh financial data</button></div>
@@ -2644,22 +2722,33 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
         <p className="finance-note">POS sales and recorded expenses within the selected period. Customer-order payments are excluded to prevent double-counting. Net profit is gross profit less recorded expenses; this is not a statutory accounting statement. Refunds are not yet separately recorded by the POS.</p>
         <div className="finance-chart"><h4>Daily revenue and expenses · last 7 days</h4><div className="finance-trend-chart">{financeTrend.map(day=>{const max=Math.max(1,...financeTrend.map(x=>Math.max(x.revenue,x.expense)));return <div className="finance-trend-day" key={day.label}><div className="finance-trend-bars"><i title={"Revenue ₦"+day.revenue} style={{height:Math.max(2,day.revenue/max*100)+"%"}}/><i className="expense-bar" title={"Expenses ₦"+day.expense} style={{height:Math.max(2,day.expense/max*100)+"%"}}/></div><small>{day.label}</small></div>})}</div><div className="finance-trend-legend"><span>Revenue</span><span>Expenses</span></div></div>
         <div className="finance-analytics-grid"><div className="finance-chart"><h4>Payment method breakdown</h4>{financeMethods.map(x=><div className="finance-method-row" key={x.method}><span>{x.method}</span><span>Sales ₦{x.sales.toLocaleString("en-NG")}</span><span>Expenses ₦{x.expenses.toLocaleString("en-NG")}</span></div>)}</div><div className="finance-chart"><h4>Expense categories</h4>{financeCategories.length?financeCategories.map(x=><div className="finance-category-row" key={x.category}><span>{x.category}</span><b>₦{x.total.toLocaleString("en-NG")}</b><div><i style={{width:(financeExpenseTotal?x.total/financeExpenseTotal*100:0)+"%"}}/></div></div>):<p>No expenses in this period.</p>}</div></div>
-        {(claims.superAdmin || claims.staffRole === "finance") && <form className="portal-form finance-expense-form" onSubmit={recordExpense}><h4>{expenseEditingId?"Edit business expense":"Record a business expense"}</h4><label>Description<input required value={expenseForm.title} onChange={e=>setExpenseForm({...expenseForm,title:e.target.value})}/></label><label>Category<select value={expenseForm.category} onChange={e=>setExpenseForm({...expenseForm,category:e.target.value})}>{["Operations","Rent","Utilities","Transport","Marketing","Staff wages","Materials and supplies","Maintenance","Taxes and fees","Other"].map(x=><option key={x}>{x}</option>)}</select></label><label>Amount (₦)<input type="number" min="0.01" step="0.01" required value={expenseForm.amount} onChange={e=>setExpenseForm({...expenseForm,amount:e.target.value})}/></label><label>Date<input type="date" required value={expenseForm.expenseDate} onChange={e=>setExpenseForm({...expenseForm,expenseDate:e.target.value})}/></label><label>Payment method<select value={expenseForm.method} onChange={e=>setExpenseForm({...expenseForm,method:e.target.value})}><option>Cash</option><option>Bank transfer</option><option>POS</option><option>Card</option><option>Other</option></select></label><label>Note<textarea value={expenseForm.note} onChange={e=>setExpenseForm({...expenseForm,note:e.target.value})}/></label><div className="finance-form-actions"><button className="portal-submit" disabled={busy}>{busy?"Saving…":expenseEditingId?"Save changes":"Record expense"}</button>{expenseEditingId&&<button type="button" onClick={()=>{setExpenseEditingId("");setExpenseForm({title:"",category:"Operations",amount:"",expenseDate:localDateString(),method:"Cash",note:""});}}>Cancel</button>}</div></form>}
-        <div className="finance-expense-heading"><h4>Expense history</h4><button type="button" onClick={loadExpenses}>Refresh expenses</button></div><div className="finance-expense-filters"><input placeholder="Search expenses" value={expenseSearch} onChange={e=>setExpenseSearch(e.target.value)}/><select value={expenseCategoryFilter} onChange={e=>setExpenseCategoryFilter(e.target.value)}><option>All</option>{[...new Set(expenses.map(x=>x.category||"Other"))].map(x=><option key={x}>{x}</option>)}</select></div>
+        {(claims.superAdmin || claims.staffRole === "finance") && <form className="portal-form finance-expense-form" onSubmit={recordExpense}><h4>{expenseEditingId?"Edit business expense":"Record a business expense"}</h4><label>Description<input required value={expenseForm.title} onChange={e=>setExpenseForm({...expenseForm,title:e.target.value})}/></label><label>Category<select value={expenseForm.category} onChange={e=>setExpenseForm({...expenseForm,category:e.target.value})}>{businessConfig.expenseCategories.map(x=><option key={x}>{x}</option>)}</select></label><label>Amount (₦)<input type="number" min="0.01" step="0.01" required value={expenseForm.amount} onChange={e=>setExpenseForm({...expenseForm,amount:e.target.value})}/></label><label>Date<input type="date" required value={expenseForm.expenseDate} onChange={e=>setExpenseForm({...expenseForm,expenseDate:e.target.value})}/></label><label>Payment method<select value={expenseForm.method} onChange={e=>setExpenseForm({...expenseForm,method:e.target.value})}><option>Cash</option><option>Bank transfer</option><option>POS</option><option>Card</option><option>Other</option></select></label><label>Note<textarea value={expenseForm.note} onChange={e=>setExpenseForm({...expenseForm,note:e.target.value})}/></label><div className="finance-form-actions"><button className="portal-submit" disabled={busy}>{busy?"Saving…":expenseEditingId?"Save changes":"Record expense"}</button>{expenseEditingId&&<button type="button" onClick={()=>{setExpenseEditingId("");setExpenseForm({title:"",category:"Operations",amount:"",expenseDate:localDateString(),method:"Cash",note:""});}}>Cancel</button>}</div></form>}
+        <div className="finance-expense-heading"><h4>Expense history</h4><button type="button" onClick={loadExpenses}>Refresh expenses</button></div><div className="finance-expense-filters"><input placeholder="Search expenses" aria-label="Search expenses" value={expenseSearch} onChange={e=>setExpenseSearch(e.target.value)}/><select aria-label="Filter expenses by category" value={expenseCategoryFilter} onChange={e=>setExpenseCategoryFilter(e.target.value)}><option>All</option>{[...new Set(expenses.map(x=>x.category||"Other"))].map(x=><option key={x}>{x}</option>)}</select></div>
         {expensesLoading?<p>Loading expenses…</p>:visibleExpenses.length?<div className="finance-expense-list">{visibleExpenses.map(item=><article className="finance-expense-card" key={item.id}><div><strong>{item.title}</strong><span>{item.category} · {item.expenseDate} · {item.method}</span>{item.note&&<small>{item.note}</small>}</div><b>₦{Number(item.amount||0).toLocaleString("en-NG")}</b>{claims.superAdmin && <div className="finance-record-actions"><button type="button" onClick={()=>editExpense(item)}>Edit</button><button type="button" onClick={()=>removeExpense(item)}>Delete</button></div>}</article>)}</div>:<p>No matching expenses.</p>}
       </section>}
       {claims.superAdmin && <SystemControlCentre user={user} claims={claims} />}
       {claims.superAdmin && <FabricCatalogue admin user={user} claims={claims} />}
       {claims.superAdmin && <AuditLogViewer />}
+      {(claims.superAdmin || ["manager", "sales"].includes(claims.staffRole)) && <QRCodeKit />}
+      {(claims.superAdmin || claims.staffRole === "manager") && <MaterialsInventory user={user} claims={claims} orders={orders} />}
+      {claims.superAdmin && <PosShifts user={user} claims={claims} />}
+      {claims.superAdmin && <BackupStatus />}
+      {(claims.superAdmin || claims.staffRole === "manager") && <StaffRecords user={user} claims={claims} />}
+      {(claims.superAdmin || ["manager", "finance"].includes(claims.staffRole)) && <BusinessReports user={user} />}
+      {claims.superAdmin && <BusinessSettings user={user} claims={claims} />}
+      {(claims.superAdmin || ["manager", "tailor"].includes(claims.staffRole)) && <ProductionDashboard orders={orders} />}
+      {(claims.superAdmin || ["manager", "tailor"].includes(claims.staffRole)) && <ProductionTasks user={user} claims={claims} orders={orders} />}
+      {(claims.superAdmin || ["manager", "tailor"].includes(claims.staffRole)) && <QualityControl user={user} claims={claims} orders={orders} />}
+      {(claims.superAdmin || claims.staffRole === "manager") && <DeliveryRecords user={user} claims={claims} orders={orders} />}
       {(claims.superAdmin || claims.staffRole === "manager") && <FAQManager user={user} claims={claims} />}
       {(claims.superAdmin || claims.staffRole === "manager") && <WebsiteMediaManager user={user} />}
       {claims.superAdmin && <section className="inventory-management">
-        <div className="customer-management-heading"><div><h3>Inventory & Product Management</h3><p>Add products, monitor stock and record stock movements</p></div><button type="button" onClick={loadProducts} disabled={productsLoading}>{productsLoading ? "Loading…" : "Refresh inventory"}</button></div>
+        <div className="customer-management-heading"><div><h3>Inventory & Product Management</h3><p>Add products, monitor stock and record stock movements</p></div><div><button type="button" onClick={loadProducts} disabled={productsLoading}>{productsLoading ? "Loading…" : "Refresh inventory"}</button> <button type="button" onClick={syncPublicCatalogue} disabled={busy || productsLoading} title="Rebuilds the public website catalogue from your published products">Sync public catalogue</button></div></div>
         <form ref={productFormRef} className="portal-form inventory-form" onSubmit={editingProductId ? saveProductEdit : createProduct}>
           <h4>{editingProductId ? "Edit product details" : "Add a product"}</h4>
           <label>Product name<input required value={productForm.name} onChange={e=>setProductForm({...productForm,name:e.target.value})} placeholder="e.g. Senator fabric set"/></label>
           <label>SKU / product code<input required value={productForm.sku} onChange={e=>setProductForm({...productForm,sku:e.target.value})} placeholder="e.g. MFO-001"/></label>
-          <label>Category<select value={productForm.category} onChange={e=>setProductForm({...productForm,category:e.target.value})}><option>Custom clothing</option><option>Ready-to-wear</option><option>Fabrics</option><option>Accessories</option><option>Footwear</option><option>Other</option></select></label>
+          <label>Category<select value={productForm.category} onChange={e=>setProductForm({...productForm,category:e.target.value})}>{businessConfig.productCategories.map(c=><option key={c}>{c}</option>)}{productForm.category && !businessConfig.productCategories.includes(productForm.category) && <option>{productForm.category}</option>}</select></label>
           <label>Description<textarea value={productForm.description} onChange={e=>setProductForm({...productForm,description:e.target.value})} placeholder="Product details, material, colour, sizes…"/></label>
           <label>Selling price (₦)<input type="number" min="0" step="0.01" required value={productForm.price} onChange={e=>setProductForm({...productForm,price:e.target.value})} placeholder="0.00"/></label>
           <label>Product cost price (₦)<input type="number" min="0" step="0.01" required value={productForm.costPrice} onChange={e=>setProductForm({...productForm,costPrice:e.target.value})} placeholder="What the business paid to make or buy it"/></label>
@@ -2675,24 +2764,30 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
           <label>Additional gallery image URLs (comma-separated, up to 8)<textarea rows="2" value={productForm.galleryImages} onChange={e=>setProductForm({...productForm,galleryImages:e.target.value})} placeholder="https://image-view-2…, https://image-view-3…"/></label>
           {(productForm.imageUrl || productForm.galleryImages) && <div className="customer-product-thumbnails" aria-label="Selected product image previews">{[productForm.imageUrl, ...productForm.galleryImages.split(",").map(value=>value.trim())].filter(Boolean).map((url,index)=><img key={url + index} src={url} alt={"Product image preview " + (index + 1)} loading="lazy"/>)}</div>}
           <label>Available colours (comma-separated)<input value={productForm.availableColors} onChange={e=>setProductForm({...productForm,availableColors:e.target.value})} placeholder="Navy, black, wine"/></label>
+          <label>Available sizes (comma-separated)<input value={productForm.availableSizes} onChange={e=>setProductForm({...productForm,availableSizes:e.target.value})} placeholder="S, M, L, XL"/></label>
+          <label>Barcode (optional, for POS scanning)<input value={productForm.barcode} maxLength={64} onChange={e=>setProductForm({...productForm,barcode:e.target.value})} placeholder="Scan or type the barcode"/></label>
+          <label>Availability<select value={productForm.availability} onChange={e=>setProductForm({...productForm,availability:e.target.value})}>{AVAILABILITY.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+          <label className="catalogue-check"><input type="checkbox" checked={!!productForm.published} onChange={e=>setProductForm({...productForm,published:e.target.checked})}/> Publish to the public website catalogue (customers see name, photos, price and options only — never cost or stock)</label>
+          <label className="catalogue-check"><input type="checkbox" checked={!!productForm.featured} onChange={e=>setProductForm({...productForm,featured:e.target.checked})}/> Featured product</label>
           <label>Fabric options (comma-separated)<input value={productForm.fabricOptions} onChange={e=>setProductForm({...productForm,fabricOptions:e.target.value})} placeholder="Wool, cotton, linen"/></label>
           <label>Customisation options (comma-separated)<input value={productForm.customizationOptions} onChange={e=>setProductForm({...productForm,customizationOptions:e.target.value})} placeholder="Monogram, lapel style, sleeve finish"/></label>
           <button className="portal-submit" disabled={busy}>{busy ? "Saving…" : editingProductId ? "Save product changes" : "Add product"}</button>{editingProductId && <button type="button" className="portal-submit secondary" disabled={busy} onClick={()=>{setEditingProductId("");setProductForm({name:"",sku:"",category:"Custom clothing",description:"",price:"",costPrice:"",stock:"0",imageUrl:"",galleryImages:"",availableColors:"",fabricOptions:"",customizationOptions:""});setProductImageFiles([]);setError("");setMessage("Product editing cancelled.");}}>Cancel editing</button>}
         </form>
         {productsLoading ? <p className="staff-empty">Loading inventory…</p> : products.length ? <div className="inventory-list">{products.map(product=><article className="inventory-card" key={product.id}>
           {product.imageUrl && <img src={product.imageUrl} alt={product.name} loading="lazy"/>}
-          <div className="inventory-product-info"><strong>{product.name}</strong><span>{product.sku} · {product.category}</span><p>{product.description || "No description added."}</p><b>₦{Number(product.price || 0).toLocaleString("en-NG")}</b><span className={Number(product.stock || 0) <= 5 ? "stock-low" : "stock-ok"}>Stock available: {Number(product.stock || 0)}</span></div>
-          <div className="stock-adjust"><button type="button" disabled={busy} onClick={()=>startProductEdit(product)}>Edit product</button><input type="number" min="1" step="1" value={stockAdjustments[product.id] || ""} onChange={e=>setStockAdjustments(current=>({...current,[product.id]:e.target.value}))} placeholder="Quantity"/><button type="button" disabled={busy} onClick={()=>adjustStock(product,"in")}>Stock in</button><button type="button" disabled={busy} onClick={()=>adjustStock(product,"out")}>Stock out</button></div>
+          <div className="inventory-product-info"><strong>{product.name}{product.published === true && product.active !== false && <span className="product-badge">PUBLIC</span>}{product.active === false && <span className="product-badge archived">ARCHIVED</span>}</strong><span>{product.sku} · {product.category}</span><p>{product.description || "No description added."}</p><b>₦{Number(product.price || 0).toLocaleString("en-NG")}</b><span className={Number(product.stock || 0) <= 5 ? "stock-low" : "stock-ok"}>Stock available: {Number(product.stock || 0)}</span></div>
+          <div className="stock-adjust"><button type="button" disabled={busy} onClick={()=>startProductEdit(product)}>Edit product</button><button type="button" disabled={busy} onClick={()=>setProductArchived(product, product.active !== false)}>{product.active === false ? "Restore product" : "Archive product"}</button><input type="number" min="1" step="1" value={stockAdjustments[product.id] || ""} onChange={e=>setStockAdjustments(current=>({...current,[product.id]:e.target.value}))} placeholder="Quantity" aria-label={"Stock quantity to adjust for " + product.name}/><button type="button" disabled={busy} onClick={()=>adjustStock(product,"in")}>Stock in</button><button type="button" disabled={busy} onClick={()=>adjustStock(product,"out")}>Stock out</button></div>
         </article>)}</div> : <p className="staff-empty">No products added yet. Use the form above to create your first product.</p>}
       </section>}
       {!claims.superAdmin && !claims.staffRole && <section className="inventory-management">
         <div className="customer-management-heading"><div><h3>Product Catalogue</h3><p>Browse products and current availability</p></div><button type="button" onClick={loadProducts} disabled={productsLoading}>{productsLoading ? "Loading…" : "Refresh catalogue"}</button></div>
-        {productsLoading ? <p className="staff-empty">Loading products…</p> : products.filter(product=>product.active !== false).length ? <div className="inventory-list">{products.filter(product=>product.active !== false).map(product=><article className="inventory-card customer-product-card" key={product.id}>
+        {!productsLoading && products.some(product=>product.active !== false) && <CatalogueControls products={products} filters={catalogueFilters} onChange={setCatalogueFilters} resultCount={catalogueVisible.length}/>}
+        {productsLoading ? <p className="staff-empty">Loading products…</p> : products.filter(product=>product.active !== false).length === 0 ? <p className="staff-empty">Our product catalogue is being updated. Please check again soon.</p> : catalogueVisible.length ? <div className="inventory-list">{catalogueVisible.map(product=><article className="inventory-card customer-product-card" key={product.id}>
           {(() => { const images = [...new Set([product.imageUrl, ...(product.galleryImages || [])].filter(Boolean))].slice(0, 9); const selectedImage = productGallerySelection[product.id] || images[0]; return <div className="customer-product-gallery">{selectedImage && <img className="customer-product-main-image" src={selectedImage} alt={product.name + " design view"} loading="lazy"/>}{images.length > 1 && <div className="customer-product-thumbnails" aria-label={product.name + " image views"}>{images.map((url,index)=><button type="button" key={url} className={selectedImage === url ? "active" : ""} onClick={()=>setProductGallerySelection(current=>({...current,[product.id]:url}))} aria-label={"Show image view " + (index+1)} aria-pressed={selectedImage === url}><img src={url} alt="" loading="lazy"/></button>)}</div>}</div>; })()}
-          <div className="inventory-product-info"><strong>{product.name}</strong><span>{product.category}</span><p>{product.description || "Contact us for more details."}</p>{product.availableColors?.length > 0 && <p><strong>Colours:</strong> {product.availableColors.join(", ")}</p>}{product.fabricOptions?.length > 0 && <p><strong>Fabric options:</strong> {product.fabricOptions.join(", ")}</p>}{product.customizationOptions?.length > 0 && <p><strong>Customisation:</strong> {product.customizationOptions.join(", ")}</p>}<b>₦{Number(product.price || 0).toLocaleString("en-NG")}</b><span className={Number(product.stock || 0) > 0 ? "stock-ok" : "stock-low"}>{Number(product.stock || 0) > 0 ? "In stock" : "Currently out of stock"}</span><button type="button" className="portal-submit secondary" onClick={()=>setSelectedProductDetail(product)}>View full details</button><button type="button" className="portal-submit secondary" onClick={()=>toggleProductFavourite(product)} aria-pressed={favouriteProductIds.includes(product.id)}>{favouriteProductIds.includes(product.id) ? "♥ Saved to favourites" : "♡ Save design"}</button><button type="button" className="portal-submit" onClick={()=>requestCatalogueDesign(product)}>Request this design</button></div>
-        </article>)}</div> : <p className="staff-empty">Our product catalogue is being updated. Please check again soon.</p>}
+          <div className="inventory-product-info"><strong>{product.name}{product.featured && <span className="product-badge">FEATURED</span>}</strong><span>{product.category}</span><p>{product.description || "Contact us for more details."}</p>{product.availableSizes?.length > 0 && <p><strong>Sizes:</strong> {product.availableSizes.join(", ")}</p>}{product.availableColors?.length > 0 && <p><strong>Colours:</strong> {product.availableColors.join(", ")}</p>}{product.fabricOptions?.length > 0 && <p><strong>Fabric options:</strong> {product.fabricOptions.join(", ")}</p>}{product.customizationOptions?.length > 0 && <p><strong>Customisation:</strong> {product.customizationOptions.join(", ")}</p>}<b>₦{Number(product.price || 0).toLocaleString("en-NG")}</b><span className={Number(product.stock || 0) > 0 ? "stock-ok" : "stock-low"}>{Number(product.stock || 0) > 0 ? "In stock" : "Currently out of stock"}</span><button type="button" className="portal-submit secondary" onClick={()=>setSelectedProductDetail(product)}>View full details</button><button type="button" className="portal-submit secondary" onClick={()=>toggleProductFavourite(product)} aria-pressed={favouriteProductIds.includes(product.id)}>{favouriteProductIds.includes(product.id) ? "♥ Saved to favourites" : "♡ Save design"}</button><button type="button" className="portal-submit" onClick={()=>requestCatalogueDesign(product)}>Request this design</button></div>
+        </article>)}</div> : <p className="staff-empty" role="status">No designs match your filters. Try clearing some filters.</p>}
       </section>}
-      <ProductDetailModal product={selectedProductDetail} onClose={()=>setSelectedProductDetail(null)} onRequest={requestCatalogueDesign} favourite={!!selectedProductDetail && favouriteProductIds.includes(selectedProductDetail.id)} onToggleFavourite={toggleProductFavourite}/>
+      <ProductDetailModal product={selectedProductDetail} related={relatedProducts(selectedProductDetail, products)} onSelectRelated={setSelectedProductDetail} onClose={()=>setSelectedProductDetail(null)} onRequest={requestCatalogueDesign} favourite={!!selectedProductDetail && favouriteProductIds.includes(selectedProductDetail.id)} onToggleFavourite={toggleProductFavourite}/>
       {(claims.superAdmin || claims.staffRole === "manager") && <section className="customer-management"><div className="customer-management-heading"><div><h3>Customer review moderation</h3><p>Only reviews linked to delivered orders can be submitted; publication requires approval.</p></div><button type="button" onClick={loadReviewModeration}>Refresh reviews</button></div>{moderationReviews.length ? <div className="appointment-list">{moderationReviews.map(review=><article className="appointment-card" key={review.id}><strong>{review.customerName || "Customer"} · {review.rating}/5</strong><p>Order: {review.orderId}</p><p>{review.comment}</p><div className="row-actions"><button type="button" disabled={busy} onClick={()=>moderateReview(review,"approved")}>Approve for publication</button><button type="button" disabled={busy} onClick={()=>moderateReview(review,"rejected")}>Reject</button></div></article>)}</div> : <p className="staff-empty">No pending reviews are loaded. Use Refresh reviews to check the queue.</p>}</section>}
       {claims.superAdmin && <section className="customer-management">
         <div className="customer-management-heading"><div><h3>Customer Management</h3><p>View and update registered customer profiles</p></div><button type="button" onClick={loadCustomers} disabled={customerLoading}>{customerLoading ? "Loading…" : "Refresh customers"}</button></div>
@@ -2730,7 +2825,7 @@ export default function Portal({ onClose, initialMode = "login", initialSection 
       </section>}
       {(claims.superAdmin || ["manager", "tailor"].includes(claims.staffRole)) && <section className="customer-management">
         <div className="customer-management-heading"><div><h3>Customer Measurements</h3><p>Private fitting records submitted by customers</p></div><button type="button" onClick={loadAdminCustomerServices}>Refresh records</button></div>
-        {allMeasurements.length ? <div className="measurement-list">{allMeasurements.map(item=><article className="appointment-card" key={item.id}><strong>{item.customerName || "Customer"} · {item.customerUid}</strong><span>{item.entrySource === "designer" ? "Entered by designer" : "Customer-submitted"} · {item.createdAt?.toDate ? item.createdAt.toDate().toLocaleDateString("en-NG") : "Date not available"}</span><div className="measurement-values">{ALL_MEASUREMENT_FIELDS.map(key=>[key.replace(/[A-Z]/g," $&").replace(/^./,c=>c.toUpperCase()),item[key]]).filter(([,value])=>value!==null&&value!==undefined&&value!=="").map(([label,value])=><span key={label}>{label}: {value} cm</span>)}</div>{item.notes&&<p>{item.notes}</p>}<p><strong>Designer review:</strong> {item.verificationStatus || "Awaiting review"}</p>{item.verificationNote&&<p>{item.verificationNote}</p>}<label>Review status<select value={item.verificationStatus || "pending"} disabled={busy} onChange={e=>reviewMeasurement(item.id,e.target.value,item.verificationNote || "")}><option value="pending">Awaiting review</option><option value="verified">Verified by designer</option><option value="revision-needed">Revision needed</option></select></label><label>Designer notes<textarea defaultValue={item.verificationNote || ""} maxLength={1000} id={"measurement-note-"+item.id}/></label><button type="button" disabled={busy} onClick={()=>reviewMeasurement(item.id,item.verificationStatus || "pending",document.getElementById("measurement-note-"+item.id)?.value || "")}>Save review</button></article>)}</div> : <p className="staff-empty">No customer measurements have been submitted.</p>}
+        {allMeasurements.length ? <div className="measurement-list">{allMeasurements.map(item=><article className="appointment-card" key={item.id}><strong>{item.customerName || "Customer"} · {item.customerUid}</strong><span>{item.entrySource === "designer" ? "Entered by designer" : "Customer-submitted"} · {item.createdAt?.toDate ? item.createdAt.toDate().toLocaleDateString("en-NG") : "Date not available"}</span><div className="measurement-values">{ALL_MEASUREMENT_FIELDS.map(key=>[key.replace(/[A-Z]/g," $&").replace(/^./,c=>c.toUpperCase()),item[key]]).filter(([,value])=>value!==null&&value!==undefined&&value!=="").map(([label,value])=><span key={label}>{label}: {value} cm</span>)}</div>{item.notes&&<p>{item.notes}</p>}<p><strong>Designer review:</strong> {item.verificationStatus || "Awaiting review"}</p>{item.verificationNote&&<p>{item.verificationNote}</p>}<label>Review status<select value={item.verificationStatus || "pending"} disabled={busy} onChange={e=>reviewMeasurement(item.id,e.target.value,item.verificationNote || "")}><option value="pending">Awaiting review</option><option value="verified">Verified by designer</option><option value="revision-needed">Revision needed</option></select></label><label>Designer notes<textarea defaultValue={item.verificationNote || ""} maxLength={1000} id={"measurement-note-"+item.id}/></label><button type="button" disabled={busy} onClick={()=>reviewMeasurement(item.id,item.verificationStatus || "pending",document.getElementById("measurement-note-"+item.id)?.value || "")}>Save review</button><MeasurementHistory measurement={item} fieldKeys={ALL_MEASUREMENT_FIELDS} user={user} claims={claims} canCorrect={!!(claims.superAdmin || ["manager","tailor"].includes(claims.staffRole))} onChanged={loadAdminCustomerServices}/></article>)}</div> : <p className="staff-empty">No customer measurements have been submitted.</p>}
       </section>}
       {claims.superAdmin && <section className="customer-management">
         <div className="customer-management-heading"><div><h3>Fashion Institute Enquiries</h3><p>Review course and training enquiries from customers</p></div><button type="button" onClick={loadAdminCustomerServices}>Refresh enquiries</button></div>

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, Timestamp, writeBatch } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, Timestamp, writeBatch } from "firebase/firestore";
 
 const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
 const env = await initializeTestEnvironment({
@@ -704,6 +704,298 @@ try {
     createdAt: now, updatedAt: now
   }));
   await assertFails(getDoc(doc(customerA, "unlistedPrivateCollection", "record")));
+  // ---- Master prompt section 12: quality-control gate on order completion ----
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "orders", "qc-order"), {
+      customerUid: "customer-a", customerName: "Test Customer A", customerEmail: "customer-a@example.com", orderNumber: "QC-1",
+      item: "Suit", quantity: 1, status: "quality_control", paymentStatus: "unquoted", assignedDesignerUid: "tailor-a", createdAt: now, updatedAt: now
+    });
+  });
+  await assertFails(updateDoc(doc(manager, "orders", "qc-order"), { status: "completed", updatedAt: now }));
+  await assertFails(updateDoc(doc(superAdmin, "orders", "qc-order"), { status: "delivered", updatedAt: now }));
+  await assertFails(updateDoc(doc(tailorA, "orders", "qc-order"), { status: "ready_for_collection", updatedAt: now }));
+  await assertSucceeds(updateDoc(doc(manager, "orders", "qc-order"), { status: "alterations", updatedAt: now }));
+  const inspection = {
+    orderId: "qc-order", orderNumber: "QC-1", customerUid: "customer-a", assignedDesignerUid: "tailor-a", inspectorUid: "manager-a", inspectorName: "Manager",
+    inspectionDate: "2026-11-29", stitching: 4, measurementAccuracy: 4, fabricQuality: 4, finishing: 4, designAccuracy: 4, specifications: 4,
+    result: "approved", defects: "", correctiveActions: "", createdAt: now
+  };
+  await assertFails(setDoc(doc(tailorA, "qualityInspections", "i-tailor"), { ...inspection, inspectorUid: "tailor-a" }));
+  await assertFails(setDoc(doc(manager, "qualityInspections", "i-low"), { ...inspection, stitching: 2 }));
+  await assertFails(setDoc(doc(manager, "qualityInspections", "i-nodefect"), { ...inspection, result: "rejected" }));
+  await assertFails(setDoc(doc(manager, "qualityInspections", "i-spoof"), { ...inspection, inspectorUid: "admin-a" }));
+  await assertFails(setDoc(doc(manager, "qualityApprovals", "qc-order"), { orderId: "qc-order", inspectionId: "missing", approvedBy: "manager-a", approvedAt: now }));
+  let qcBatch = writeBatch(manager);
+  qcBatch.set(doc(manager, "qualityInspections", "i-ok"), inspection);
+  qcBatch.set(doc(manager, "qualityApprovals", "qc-order"), { orderId: "qc-order", inspectionId: "i-ok", approvedBy: "manager-a", approvedAt: now });
+  await assertSucceeds(qcBatch.commit());
+  await assertFails(updateDoc(doc(manager, "qualityInspections", "i-ok"), { result: "rejected" }));
+  await assertFails(deleteDoc(doc(manager, "qualityInspections", "i-ok")));
+  await assertFails(getDoc(doc(customerA, "qualityInspections", "i-ok")));
+  await assertSucceeds(getDoc(doc(tailorA, "qualityInspections", "i-ok")));
+  await assertFails(getDoc(doc(tailorB, "qualityInspections", "i-ok")));
+  await assertSucceeds(updateDoc(doc(manager, "orders", "qc-order"), { status: "completed", updatedAt: now }));
+
+  // ---- Master prompt section 13: materials, suppliers and movement arithmetic ----
+  const movement = overrides => ({ materialId: "mat-1", itemRef: "MAT-0001", materialName: "Fabric", type: "in", quantity: 10, previousQty: 0, newQty: 10, reason: "Opening stock", orderId: "", orderNumber: "", fromLocation: "", toLocation: "A1", createdAt: now, createdBy: "manager-a", createdByRole: "manager", ...overrides });
+  const material = overrides => ({ itemRef: "MAT-0001", name: "Fabric", category: "Fabric", description: "", quantity: 10, unit: "metre", costKobo: 250000, sellingKobo: 0, supplierId: "", supplierName: "", reorderLevel: 2, location: "A1", active: true, lastMovementId: "mv-1", createdAt: now, updatedAt: now, createdBy: "manager-a", ...overrides });
+  await assertFails(setDoc(doc(tailorA, "materials", "mat-x"), material({})));
+  await assertFails(setDoc(doc(manager, "materials", "mat-lonely"), material({ lastMovementId: "none" })));
+  let matBatch = writeBatch(manager);
+  matBatch.set(doc(manager, "materials", "mat-1"), material({}));
+  matBatch.set(doc(manager, "materialMovements", "mv-1"), movement({}));
+  await assertSucceeds(matBatch.commit());
+  matBatch = writeBatch(manager);
+  matBatch.update(doc(manager, "materials", "mat-1"), { quantity: 7, lastMovementId: "mv-2", updatedAt: now });
+  matBatch.set(doc(manager, "materialMovements", "mv-2"), movement({ type: "out", quantity: 3, previousQty: 10, newQty: 7, reason: "Cut for order" }));
+  await assertSucceeds(matBatch.commit());
+  await assertFails(updateDoc(doc(manager, "materials", "mat-1"), { quantity: 100, updatedAt: now }));
+  matBatch = writeBatch(manager);
+  matBatch.update(doc(manager, "materials", "mat-1"), { quantity: 100, lastMovementId: "mv-3", updatedAt: now });
+  matBatch.set(doc(manager, "materialMovements", "mv-3"), movement({ type: "in", quantity: 3, previousQty: 7, newQty: 100, reason: "Inflated" }));
+  await assertFails(matBatch.commit());
+  matBatch = writeBatch(manager);
+  matBatch.update(doc(manager, "materials", "mat-1"), { quantity: -43, lastMovementId: "mv-4", updatedAt: now });
+  matBatch.set(doc(manager, "materialMovements", "mv-4"), movement({ type: "out", quantity: 50, previousQty: 7, newQty: -43, reason: "Overdraw" }));
+  await assertFails(matBatch.commit());
+  await assertFails(deleteDoc(doc(superAdmin, "materialMovements", "mv-1")));
+  await assertFails(updateDoc(doc(superAdmin, "materialMovements", "mv-1"), { reason: "edited" }));
+  await assertFails(deleteDoc(doc(superAdmin, "materials", "mat-1")));
+  await assertFails(getDoc(doc(tailorA, "materials", "mat-1")));
+  await assertFails(getDoc(doc(customerA, "materials", "mat-1")));
+  await assertSucceeds(getDoc(doc(manager, "materials", "mat-1")));
+  const supplier = { name: "Balogun Textiles", contactPerson: "", phone: "", email: "", address: "", notes: "", active: true, createdAt: now, updatedAt: now, createdBy: "manager-a" };
+  await assertSucceeds(setDoc(doc(manager, "suppliers", "sup-1"), supplier));
+  await assertFails(setDoc(doc(sales, "suppliers", "sup-2"), { ...supplier, createdBy: "sales-a" }));
+  await assertFails(deleteDoc(doc(manager, "suppliers", "sup-1")));
+
+  // ---- Master prompt section 14: POS shifts ----
+  const openShift = { cashierUid: "admin-a", cashierName: "Owner", status: "open", openingCashKobo: 500000, openedAt: now };
+  await assertFails(setDoc(doc(manager, "posShifts", "sh-m"), { ...openShift, cashierUid: "manager-a" }));
+  let shiftBatch = writeBatch(superAdmin);
+  shiftBatch.set(doc(superAdmin, "posShifts", "sh-1"), openShift);
+  shiftBatch.set(doc(superAdmin, "posOpenShifts", "admin-a"), { shiftId: "sh-1", openedAt: now });
+  await assertSucceeds(shiftBatch.commit());
+  await assertFails(setDoc(doc(superAdmin, "posShifts", "sh-2"), openShift));
+  const closeShift = { status: "closed", closedAt: now, salesCount: 2, grossSalesKobo: 2000050, cashSalesKobo: 1200000, otherSalesKobo: 800050, methodTotals: { Cash: 1200000, Card: 800050 }, expectedCashKobo: 1700000, actualCashKobo: 1650000, varianceKobo: -50000, notes: "Till short" };
+  await assertFails(updateDoc(doc(superAdmin, "posShifts", "sh-1"), { ...closeShift, varianceKobo: 0 }));
+  await assertFails(updateDoc(doc(superAdmin, "posShifts", "sh-1"), { ...closeShift, notes: "" }));
+  shiftBatch = writeBatch(superAdmin);
+  shiftBatch.update(doc(superAdmin, "posShifts", "sh-1"), closeShift);
+  shiftBatch.delete(doc(superAdmin, "posOpenShifts", "admin-a"));
+  await assertSucceeds(shiftBatch.commit());
+  await assertFails(updateDoc(doc(superAdmin, "posShifts", "sh-1"), { notes: "edited after close" }));
+  await assertSucceeds(getDoc(doc(finance, "posShifts", "sh-1")));
+  await assertFails(getDoc(doc(customerA, "posShifts", "sh-1")));
+  await assertFails(getDoc(doc(tailorA, "posShifts", "sh-1")));
+
+  // ---- Master prompt section 27: backup status is read-only to clients ----
+  await assertFails(setDoc(doc(superAdmin, "systemBackups", "latest"), { status: "success" }));
+  await assertSucceeds(getDoc(doc(superAdmin, "systemBackups", "latest")));
+  await assertFails(getDoc(doc(manager, "systemBackups", "latest")));
+  // ---- Master prompt section 18: staff HR records and unique staff IDs ----
+  const staffProfile = overrides => ({ fullName: "Tola Bello", phone: "", department: "Production", employmentStatus: "Active", startDate: "", notes: "", role: "tailor", email: "tailor-a@example.com", staffId: "STF-0001", createdAt: now, updatedAt: now, createdBy: "admin-a", ...overrides });
+  let hrBatch = writeBatch(superAdmin);
+  hrBatch.set(doc(superAdmin, "staffIdClaims", "STF-0001"), { uid: "tailor-a", createdAt: now });
+  hrBatch.set(doc(superAdmin, "staffProfiles", "tailor-a"), staffProfile({}));
+  await assertSucceeds(hrBatch.commit());
+  hrBatch = writeBatch(superAdmin);
+  hrBatch.set(doc(superAdmin, "staffIdClaims", "STF-0001"), { uid: "sales-a", createdAt: now });
+  hrBatch.set(doc(superAdmin, "staffProfiles", "sales-a"), staffProfile({ role: "sales", email: "sales-a@example.com" }));
+  await assertFails(hrBatch.commit());
+  await assertFails(setDoc(doc(manager, "staffProfiles", "manager-a"), staffProfile({ staffId: "STF-0009" })));
+  await assertFails(updateDoc(doc(superAdmin, "staffProfiles", "tailor-a"), { staffId: "STF-0500", updatedAt: now }));
+  await assertFails(updateDoc(doc(superAdmin, "staffProfiles", "tailor-a"), { department: "Wizardry", updatedAt: now }));
+  await assertSucceeds(updateDoc(doc(superAdmin, "staffProfiles", "tailor-a"), { employmentStatus: "On leave", updatedAt: now }));
+  await assertFails(deleteDoc(doc(superAdmin, "staffProfiles", "tailor-a")));
+  await assertSucceeds(getDoc(doc(manager, "staffProfiles", "tailor-a")));
+  await assertSucceeds(getDoc(doc(tailorA, "staffProfiles", "tailor-a")));
+  await assertFails(getDoc(doc(tailorB, "staffProfiles", "tailor-a")));
+  await assertFails(getDoc(doc(customerA, "staffProfiles", "tailor-a")));
+
+  // ---- Master prompt section 12: delivery and collection records ----
+  const delivery = overrides => ({ orderId: "qc-order", orderNumber: "QC-1", customerUid: "customer-a", method: "dispatch", status: "dispatched", deliveryAddress: "12 Bonojo Road", dispatchDate: "2026-11-29", collectionDate: "", recipientName: "", customerConfirmed: false, proofNote: "", notes: "", responsibleStaffUid: "manager-a", responsibleStaffName: "Manager", createdAt: now, updatedAt: now, ...overrides });
+  await assertFails(setDoc(doc(tailorA, "deliveries", "qc-order"), delivery({ responsibleStaffUid: "tailor-a" })));
+  await assertFails(setDoc(doc(manager, "deliveries", "qc-order"), delivery({ responsibleStaffUid: "admin-a" })));
+  await assertFails(setDoc(doc(manager, "deliveries", "qc-order"), delivery({ status: "delivered" })));
+  await assertSucceeds(setDoc(doc(manager, "deliveries", "qc-order"), delivery({})));
+  await assertFails(updateDoc(doc(manager, "deliveries", "qc-order"), { status: "delivered", recipientName: "Mrs Ada", customerConfirmed: true, collectionDate: "2026-11-30", responsibleStaffUid: "manager-a", updatedAt: now }));
+  await assertSucceeds(updateDoc(doc(manager, "deliveries", "qc-order"), { status: "delivered", recipientName: "Mrs Ada", proofNote: "Receipt RC-778", customerConfirmed: true, collectionDate: "2026-11-30", responsibleStaffUid: "manager-a", updatedAt: now }));
+  await assertFails(updateDoc(doc(manager, "deliveries", "qc-order"), { notes: "edited after delivery", updatedAt: now }));
+  await assertFails(deleteDoc(doc(superAdmin, "deliveries", "qc-order")));
+  await assertSucceeds(getDoc(doc(customerA, "deliveries", "qc-order")));
+  await assertFails(getDoc(doc(customerB, "deliveries", "qc-order")));
+  await assertFails(getDoc(doc(tailorA, "deliveries", "qc-order")));
+
+  // ---- Final approval is also behind the quality gate ----
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "orders", "qc-order-2"), {
+      customerUid: "customer-a", customerName: "Test Customer A", customerEmail: "customer-a@example.com", orderNumber: "QC-2",
+      item: "Gown", quantity: 1, status: "quality_control", paymentStatus: "unquoted", assignedDesignerUid: "tailor-a", createdAt: now, updatedAt: now
+    });
+  });
+  await assertFails(updateDoc(doc(manager, "orders", "qc-order-2"), { status: "final_approval", updatedAt: now }));
+  await assertFails(updateDoc(doc(superAdmin, "orders", "qc-order-2"), { status: "final_approval", updatedAt: now }));
+
+  // ---- Master prompt section 7: measurement revision history ----
+  const measurementBase = { customerUid: "customer-a", customerName: "Test Customer A", profileName: "My measurements", garmentType: "General body profile", chest: 100, waist: 80, notes: "", createdAt: now, updatedAt: now };
+  await env.withSecurityRulesDisabled(async context => { await setDoc(doc(context.firestore(), "measurements", "m-rev"), measurementBase); });
+  const revisionDoc = (n, overrides) => ({ revision: n, previous: { chest: 100, waist: 80 }, changedByUid: "customer-a", changedByName: "Test Customer A", changedByRole: "customer", reason: "Updated by customer", createdAt: now, ...overrides });
+  await assertFails(updateDoc(doc(customerA, "measurements", "m-rev"), { chest: 102, updatedAt: now }));
+  let revBatch = writeBatch(customerA);
+  revBatch.set(doc(customerA, "measurements", "m-rev", "revisions", "1"), revisionDoc(1, { changedByUid: "customer-b" }));
+  revBatch.update(doc(customerA, "measurements", "m-rev"), { chest: 102, revision: 1, updatedAt: now });
+  await assertFails(revBatch.commit());
+  revBatch = writeBatch(customerA);
+  revBatch.set(doc(customerA, "measurements", "m-rev", "revisions", "2"), revisionDoc(2, {}));
+  revBatch.update(doc(customerA, "measurements", "m-rev"), { chest: 102, revision: 1, updatedAt: now });
+  await assertFails(revBatch.commit());
+  revBatch = writeBatch(customerA);
+  revBatch.set(doc(customerA, "measurements", "m-rev", "revisions", "1"), revisionDoc(1, { reason: "" }));
+  revBatch.update(doc(customerA, "measurements", "m-rev"), { chest: 102, revision: 1, updatedAt: now });
+  await assertFails(revBatch.commit());
+  revBatch = writeBatch(customerA);
+  revBatch.set(doc(customerA, "measurements", "m-rev", "revisions", "1"), revisionDoc(1, {}));
+  revBatch.update(doc(customerA, "measurements", "m-rev"), { chest: 102, revision: 1, updatedAt: now });
+  await assertSucceeds(revBatch.commit());
+  revBatch = writeBatch(customerA);
+  revBatch.set(doc(customerA, "measurements", "m-rev", "revisions", "1"), revisionDoc(1, { previous: { chest: 999 } }));
+  revBatch.update(doc(customerA, "measurements", "m-rev"), { chest: 103, revision: 1, updatedAt: now });
+  await assertFails(revBatch.commit());
+  await assertFails(updateDoc(doc(customerA, "measurements", "m-rev", "revisions", "1"), { reason: "rewritten" }));
+  await assertFails(deleteDoc(doc(customerA, "measurements", "m-rev", "revisions", "1")));
+  await assertSucceeds(getDoc(doc(customerA, "measurements", "m-rev", "revisions", "1")));
+  await assertSucceeds(getDoc(doc(tailorA, "measurements", "m-rev", "revisions", "1")));
+  await assertFails(getDoc(doc(customerB, "measurements", "m-rev", "revisions", "1")));
+  // Authorised staff correction: allowed only with a matching revision record.
+  await assertFails(updateDoc(doc(tailorA, "measurements", "m-rev"), { waist: 82, updatedAt: now }));
+  revBatch = writeBatch(tailorA);
+  revBatch.set(doc(tailorA, "measurements", "m-rev", "revisions", "2"), revisionDoc(2, { changedByUid: "tailor-a", changedByName: "Tailor A", changedByRole: "tailor", reason: "Re-measured at fitting" }));
+  revBatch.update(doc(tailorA, "measurements", "m-rev"), { waist: 82, revision: 2, updatedAt: now });
+  await assertSucceeds(revBatch.commit());
+  await assertFails(updateDoc(doc(sales, "measurements", "m-rev"), { waist: 70, revision: 3, updatedAt: now }));
+  await assertFails(updateDoc(doc(customerB, "measurements", "m-rev"), { waist: 70, revision: 3, updatedAt: now }));
+
+  // ---- Master prompt section 11: production task allocation ----
+  const task = overrides => ({ orderId: "qc-order", orderNumber: "QC-1", step: "Cutting", assigneeUid: "tailor-a", assigneeName: "Tailor A", dueDate: "2026-12-20", notes: "", status: "todo", createdBy: "manager-a", createdAt: now, updatedAt: now, ...overrides });
+  await assertFails(setDoc(doc(tailorA, "productionTasks", "t-x"), task({ createdBy: "tailor-a" })));
+  await assertFails(setDoc(doc(manager, "productionTasks", "t-bad-step"), task({ step: "Wizardry" })));
+  await assertFails(setDoc(doc(manager, "productionTasks", "t-bad-date"), task({ dueDate: "next week" })));
+  await assertFails(setDoc(doc(manager, "productionTasks", "t-done"), task({ status: "done" })));
+  await assertSucceeds(setDoc(doc(manager, "productionTasks", "t-1"), task({})));
+  await assertSucceeds(setDoc(doc(manager, "productionTasks", "t-2"), task({ step: "Sewing" })));
+  await assertSucceeds(getDoc(doc(tailorA, "productionTasks", "t-1")));
+  await assertFails(getDoc(doc(tailorB, "productionTasks", "t-1")));
+  await assertFails(getDoc(doc(customerA, "productionTasks", "t-1")));
+  await assertFails(updateDoc(doc(tailorB, "productionTasks", "t-1"), { status: "in_progress", updatedAt: now }));
+  await assertFails(updateDoc(doc(tailorA, "productionTasks", "t-1"), { dueDate: "2027-01-01", updatedAt: now }));
+  await assertFails(updateDoc(doc(tailorA, "productionTasks", "t-1"), { assigneeUid: "tailor-b", updatedAt: now }));
+  await assertSucceeds(updateDoc(doc(tailorA, "productionTasks", "t-1"), { status: "in_progress", startedAt: now, updatedAt: now }));
+  await assertFails(updateDoc(doc(tailorA, "productionTasks", "t-1"), { status: "done", updatedAt: now }));
+  await assertSucceeds(updateDoc(doc(tailorA, "productionTasks", "t-1"), { status: "done", completedAt: now, updatedAt: now }));
+  await assertFails(updateDoc(doc(manager, "productionTasks", "t-1"), { notes: "edit after done", updatedAt: now }));
+  await assertFails(deleteDoc(doc(manager, "productionTasks", "t-1")));
+  await assertSucceeds(updateDoc(doc(manager, "productionTasks", "t-2"), { dueDate: "2026-12-28", updatedAt: now }));
+  await assertSucceeds(deleteDoc(doc(manager, "productionTasks", "t-2")));
+
+  // ---- Master prompt section 4E/14: new product fields (sizes, featured, barcode) ----
+  await assertSucceeds(updateDoc(doc(superAdmin, "products", "stock-product"), { availableSizes: ["S", "M", "L"], featured: true, barcode: "6001234567890", updatedAt: now }));
+  await assertFails(updateDoc(doc(superAdmin, "products", "stock-product"), { featured: "yes", updatedAt: now }));
+  await assertFails(updateDoc(doc(superAdmin, "products", "stock-product"), { availableSizes: Array.from({ length: 13 }, (_, i) => "S" + i), updatedAt: now }));
+  await assertFails(updateDoc(doc(superAdmin, "products", "stock-product"), { barcode: "9".repeat(65), updatedAt: now }));
+  await assertFails(updateDoc(doc(manager, "products", "stock-product"), { featured: false, updatedAt: now }));
+  await assertFails(updateDoc(doc(customerA, "products", "stock-product"), { featured: false, updatedAt: now }));
+
+  // ---- Master prompt section 33: business configuration and configurable appointment types ----
+  const appointment = service => ({ customerUid: "customer-a", customerName: "Test Customer", customerEmail: "customer-a@example.com", service, appointmentDate: "2026-12-21", appointmentTime: "12:00", purpose: "Config test", status: "pending", createdAt: now, updatedAt: now });
+  await assertSucceeds(setDoc(doc(customerA, "appointments", "cfg-default-new"), appointment("Design discussion")));
+  await assertFails(setDoc(doc(customerA, "appointments", "cfg-default-bad"), appointment("Underwater basket weaving")));
+  const businessConfig = overrides => ({ appointmentTypes: ["Bridal fitting", "Pickup"], expenseCategories: ["Rent", "Other"], productCategories: ["Agbada"], stageLabels: { sewing: "Stitching" }, termsText: "", privacyText: "", updatedAt: now, updatedBy: "admin-a", ...overrides });
+  await assertFails(setDoc(doc(manager, "publicSettings", "businessConfig"), businessConfig({ updatedBy: "manager-a" })));
+  await assertFails(setDoc(doc(superAdmin, "publicSettings", "businessConfig"), businessConfig({ appointmentTypes: [] })));
+  await assertFails(setDoc(doc(superAdmin, "publicSettings", "businessConfig"), businessConfig({ appointmentTypes: Array.from({ length: 13 }, (_, i) => "Type " + i) })));
+  await assertFails(setDoc(doc(superAdmin, "publicSettings", "businessConfig"), businessConfig({ termsText: "x".repeat(12001) })));
+  await assertFails(setDoc(doc(superAdmin, "publicSettings", "businessConfig"), businessConfig({ updatedBy: "someone-else" })));
+  await assertFails(setDoc(doc(superAdmin, "publicSettings", "businessConfig"), { ...businessConfig({}), sneaky: true }));
+  await assertSucceeds(setDoc(doc(superAdmin, "publicSettings", "businessConfig"), businessConfig({})));
+  await assertSucceeds(getDoc(doc(anonymous, "publicSettings", "businessConfig")));
+  await assertSucceeds(setDoc(doc(customerA, "appointments", "cfg-custom-ok"), appointment("Bridal fitting")));
+  await assertFails(setDoc(doc(customerA, "appointments", "cfg-custom-legacy"), appointment("Design discussion")));
+
+  // ---- Master prompt sections 4E/15: public catalogue projection ----
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "products", "pub-prod"), {
+      name: "Kaftan", sku: "KAF-1", category: "Ready-to-wear", description: "", price: 25000, costPrice: 9000, currency: "NGN", stock: 3, imageUrl: "",
+      galleryImages: [], availableColors: [], fabricOptions: [], customizationOptions: [], availableSizes: [], featured: false, availability: "available",
+      published: false, active: true, createdAt: now, updatedAt: now, createdBy: "admin-a"
+    });
+  });
+  const publicDoc = overrides => ({ name: "Kaftan", category: "Ready-to-wear", description: "", price: 25000, currency: "NGN", imageUrl: "", galleryImages: [], availableColors: [], fabricOptions: [], customizationOptions: [], availableSizes: [], featured: false, availability: "available", updatedAt: now, ...overrides });
+  // Visitors may read the public catalogue and nothing private.
+  await assertSucceeds(getDoc(doc(anonymous, "publicProducts", "pub-prod")));
+  await assertSucceeds(getDocs(collection(anonymous, "publicProducts")));
+  await assertFails(getDoc(doc(anonymous, "products", "pub-prod")));
+  await assertFails(getDocs(collection(anonymous, "products")));
+  // Only the Super Admin writes it.
+  for (const [who, db] of [["anonymous", anonymous], ["customer", customerA], ["manager", manager], ["sales", sales], ["tailor", tailorA], ["finance", finance]]) {
+    await assertFails(setDoc(doc(db, "publicProducts", "pub-prod"), publicDoc({})));
+  }
+  // A projection cannot exist for an unpublished product.
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({})));
+  // Product schema for the new fields.
+  await assertFails(updateDoc(doc(superAdmin, "products", "pub-prod"), { published: "yes", updatedAt: now }));
+  await assertFails(updateDoc(doc(superAdmin, "products", "pub-prod"), { availability: "whenever", updatedAt: now }));
+  // Publishing: product and projection written together.
+  let pubBatch = writeBatch(superAdmin);
+  pubBatch.update(doc(superAdmin, "products", "pub-prod"), { published: true, updatedAt: now });
+  pubBatch.set(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({}));
+  await assertSucceeds(pubBatch.commit());
+  // The projection must mirror the product and may not carry private fields.
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ costPrice: 9000 })));
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ stock: 3 })));
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ sku: "KAF-1" })));
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ barcode: "123" })));
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ price: 1 })));
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ name: "Something else" })));
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ category: "Fabrics" })));
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ availability: "sold_out" })));
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ featured: true })));
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ currency: "USD" })));
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ availableSizes: Array.from({ length: 13 }, (_, i) => "S" + i) })));
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ updatedAt: "yesterday" })));
+  // Images: public image must be empty or exactly the product's own https URL.
+  pubBatch = writeBatch(superAdmin);
+  pubBatch.update(doc(superAdmin, "products", "pub-prod"), { imageUrl: "https://img.example/kaftan.jpg", updatedAt: now });
+  pubBatch.set(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ imageUrl: "https://img.example/kaftan.jpg" }));
+  await assertSucceeds(pubBatch.commit());
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ imageUrl: "https://evil.example/other.jpg" })));
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ imageUrl: "http://img.example/kaftan.jpg" })));
+  await assertSucceeds(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ imageUrl: "" })));
+  pubBatch = writeBatch(superAdmin);
+  pubBatch.update(doc(superAdmin, "products", "pub-prod"), { imageUrl: "http://insecure.example/kaftan.jpg", updatedAt: now });
+  pubBatch.set(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ imageUrl: "" }));
+  await assertSucceeds(pubBatch.commit());
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ imageUrl: "http://insecure.example/kaftan.jpg" })));
+  pubBatch = writeBatch(superAdmin);
+  pubBatch.update(doc(superAdmin, "products", "pub-prod"), { imageUrl: "", updatedAt: now });
+  pubBatch.set(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ imageUrl: "" }));
+  await assertSucceeds(pubBatch.commit());
+  // Changing the product price must be mirrored in the same write; changing only the projection is refused.
+  await assertFails(updateDoc(doc(superAdmin, "publicProducts", "pub-prod"), { price: 99999, updatedAt: now }));
+  pubBatch = writeBatch(superAdmin);
+  pubBatch.update(doc(superAdmin, "products", "pub-prod"), { price: 27500, updatedAt: now });
+  pubBatch.set(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ price: 27500 }));
+  await assertSucceeds(pubBatch.commit());
+  // Archiving removes it; an archived product cannot be (re)published.
+  pubBatch = writeBatch(superAdmin);
+  pubBatch.update(doc(superAdmin, "products", "pub-prod"), { active: false, updatedAt: now });
+  pubBatch.delete(doc(superAdmin, "publicProducts", "pub-prod"));
+  await assertSucceeds(pubBatch.commit());
+  await assertFails(setDoc(doc(superAdmin, "publicProducts", "pub-prod"), publicDoc({ price: 27500 })));
+  await assertFails(deleteDoc(doc(manager, "publicProducts", "pub-prod")));
+  await assertSucceeds(deleteDoc(doc(superAdmin, "publicProducts", "pub-prod")));
+
+  console.log("Firestore Emulator rules checks passed: QC completion gate, append-only inspections, material movement arithmetic, supplier permissions, POS shift integrity, read-only backup status, unique staff IDs, permanent delivery records, measurement revision trail, production task permissions, product fields, configurable appointment types and the sanitised public catalogue.");
   console.log("Firestore Emulator rules checks passed: cross-customer profile/order/payment privacy, self-role escalation denial, assigned-tailor isolation, non-negative inventory stock, movement-to-stock consistency, immutable inventory ledger and atomic POS sale/stock/movement writes, POS/expense role permissions, refund lifecycle, appointment ownership and slot reservation, Institute schedule lock privacy and withdrawal, newsletter consent and subscriber privacy, private append-only support conversations, Drive configuration, referral ownership, fabric visibility, product gallery writes and deny-by-default.");
 } finally {
   await env.cleanup();

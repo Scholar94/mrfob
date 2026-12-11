@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowLeft, ArrowUpRight, GraduationCap, MapPin, MessageCircle, Phone, Mail, Clock, Scissors } from "lucide-react";
 import FabricCatalogue from "./FabricCatalogue.jsx";
+import PublicCatalogue from "./PublicCatalogue.jsx";
 import NewsletterSignup from "./NewsletterSignup.jsx";
 
 const fallbackFaqs = [
@@ -36,6 +37,7 @@ export default function PublicRoutePage({ path, collections = [], companyProfile
     "/collections/traditional": "African heritage",
     "/collections/corporate": "Corporate and industrial tailoring",
     "/fabric-gallery": "Fabric gallery",
+    "/catalogue": "Catalogue",
     "/fashion-institute": "MR FOP Fashion Institute",
     "/courses": "Courses and practical training",
     "/admissions": "Admissions",
@@ -57,7 +59,7 @@ export default function PublicRoutePage({ path, collections = [], companyProfile
     <header className="standalone-header">
       <a className="standalone-brand" href="/mrfob/"><img src="/mrfob/mr-fop-website-logo.webp" alt="MR FOP FASHIONS"/></a>
       <nav aria-label="Page navigation">
-        <a href="/mrfob/">Home</a><a href="/mrfob/collections">Collections</a><a href="/mrfob/fabric-gallery">Fabrics</a><a href="/mrfob/courses">Courses</a><a href="/mrfob/about">About</a><a href="/mrfob/contact">Contact</a>
+        <a href="/mrfob/">Home</a><a href="/mrfob/collections">Collections</a><a href="/mrfob/catalogue">Catalogue</a><a href="/mrfob/fabric-gallery">Fabrics</a><a href="/mrfob/courses">Courses</a><a href="/mrfob/about">About</a><a href="/mrfob/contact">Contact</a>
       </nav>
       <div className="standalone-actions"><a href="/mrfob/login">Sign in</a><a className="standalone-primary" href="/mrfob/register">Create account</a></div>
     </header>
@@ -66,7 +68,7 @@ export default function PublicRoutePage({ path, collections = [], companyProfile
       <section className="standalone-hero">
         <p className="eyebrow"><i/> MR FOP FASHIONS COMPANY NIGERIA LIMITED</p>
         <h1>{title}</h1>
-        <p>Distinctive fashion. Thoughtful craftsmanship. Professional practical training.</p>
+        <p>{path === "/catalogue" ? "Ready-to-wear and signature designs, crafted with care in Ijebu Ode." : "Distinctive fashion. Thoughtful craftsmanship. Professional practical training."}</p>
         <div><a className="button button-gold" href={whatsapp} target="_blank" rel="noreferrer">Speak with our team <MessageCircle size={16}/></a><a className="standalone-text-link" href="/mrfob/">Return to homepage</a></div>
       </section>
 
@@ -80,6 +82,8 @@ export default function PublicRoutePage({ path, collections = [], companyProfile
         <img className="standalone-feature-image" src={selectedCollection.image} alt={selectedCollection.name}/>
         <div><p className="eyebrow">{selectedCollection.type} COLLECTION</p><h2>{selectedCollection.name}</h2><p>{selectedCollection.tag}. Work with our team to discuss your preferred style, fabric, fit and finishing details.</p><ul><li>Personal consultation</li><li>Garment and fabric guidance</li><li>Measurement and fitting arrangements</li><li>Quotation before production begins</li></ul><a className="button button-gold" href={whatsapp} target="_blank" rel="noreferrer">Discuss a design <ArrowUpRight size={16}/></a></div>
       </section>}
+
+      {path === "/catalogue" && <section className="standalone-content"><p className="eyebrow">READY-TO-WEAR · SIGNATURE DESIGNS</p><PublicCatalogue whatsapp={text => whatsapp + "?text=" + encodeURIComponent(text)} /></section>}
 
       {path === "/fabric-gallery" && <section className="standalone-content"><p className="eyebrow">TEXTURE · COLOUR · CHARACTER</p><h2>Explore available fabric selections.</h2><p>Availability and final pricing are confirmed by our team when your design is discussed.</p><FabricCatalogue/></section>}
 

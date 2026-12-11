@@ -235,3 +235,10 @@ Institute Administrators, Managers and the Super Admin can withdraw an admitted 
 The operational runbook in [docs/PRODUCTION-OPERATIONS.md](docs/PRODUCTION-OPERATIONS.md) documents data locations, security reviews, privacy-request handling, incident response, deployment rollback and backup/restore responsibilities. **No automatic production backup or restore drill is currently configured.** Firestore exports and managed backup features may require a billing-enabled Google Cloud project and incur charges; do not enable them without owner cost approval. GitHub source history and successful Pages deployments are not backups of Firestore or Google Drive data.
 
 Dependabot is configured to propose monthly npm and GitHub Actions dependency updates. Review and test each proposed update before merging; automated dependency proposals are not automatically trusted production changes.
+
+
+## Testing and documentation (added)
+- `bash tests/run-all.sh` — every offline suite (unit, real-component browser tests, responsive/accessibility audit). See `docs/TESTING-REPORT.md` for what it does and does not prove.
+- `node scripts/verify-firestore-rules.mjs` — Firestore rule tests (run under the Firebase Emulator).
+- `npm run docs:rules` — regenerates `docs/ROLES-AND-PERMISSIONS.md` and `docs/FIRESTORE-STRUCTURE.md` from `firestore.rules`.
+- Status of every requirement: `docs/ACCEPTANCE-REPORT.md`. Setup: `docs/ADMIN-SETUP-GUIDE.md`. Users: `docs/USER-GUIDE.md`. Security: `docs/SECURITY-REPORT.md`.

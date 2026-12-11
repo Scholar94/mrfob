@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 
-export default function ProductDetailModal({ product, onClose, onRequest, favourite = false, onToggleFavourite }) {
+export default function ProductDetailModal({ product, onClose, onRequest, favourite = false, onToggleFavourite, related = [], onSelectRelated }) {
   const [activeImage, setActiveImage] = useState("");
   const closeRef = useRef(null);
   const returnFocusRef = useRef(null);
@@ -41,7 +41,10 @@ export default function ProductDetailModal({ product, onClose, onRequest, favour
   }
 
   if (!product) return null;
-  const available = Number(product.stock || 0) > 0;
+  // Signed-in catalogue products carry a stock count; public catalogue products carry an owner-set availability instead (never a stock count).
+  const availabilityKey = product.availability;
+  const available = availabilityKey ? availabilityKey !== "sold_out" : Number(product.stock || 0) > 0;
+  const availabilityText = availabilityKey === "made_to_order" ? "Made to order — we will confirm timing in your quotation" : availabilityKey === "sold_out" ? "Currently sold out — contact us about a made-to-measure version" : availabilityKey === "available" ? "Currently available" : available ? "Currently listed as in stock" : "Currently listed as out of stock";
   return <div className="product-detail-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section id="product-detail-dialog" className="product-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="product-detail-title" tabIndex="-1">
       <button ref={closeRef} type="button" className="product-detail-close" onClick={onClose} aria-label="Close product details">×</button>
@@ -55,16 +58,18 @@ export default function ProductDetailModal({ product, onClose, onRequest, favour
           <h2 id="product-detail-title">{product.name}</h2>
           <p>{product.description || "Contact the MR FOP team for product details and customisation guidance."}</p>
           <strong className="product-detail-price">₦{Number(product.price || 0).toLocaleString("en-NG")}</strong>
-          <span className={available ? "product-detail-stock in-stock" : "product-detail-stock out-stock"}>{available ? "Currently listed as in stock" : "Currently listed as out of stock"}</span>
+          <span className={available ? "product-detail-stock in-stock" : "product-detail-stock out-stock"}>{availabilityText}</span>
           {colors.length > 0 && <div><b>Available colours</b><p>{colors.join(", ")}</p></div>}
           {fabrics.length > 0 && <div><b>Fabric options</b><p>{fabrics.join(", ")}</p></div>}
           {customisations.length > 0 && <div><b>Customisation options</b><p>{customisations.join(", ")}</p></div>}
+          {Array.isArray(product.availableSizes) && product.availableSizes.length > 0 && <div><b>Available sizes</b><p>{product.availableSizes.join(", ")}</p></div>}
           <p className="product-detail-disclaimer">Catalogue details and stock are indicative and may change. The team will confirm availability, final specifications, price and delivery arrangements in your quotation before an order is accepted.</p>
           <div className="product-detail-actions">
             <button type="button" className="portal-submit" onClick={requestDesign}>Request this design</button>
             <button type="button" className="portal-submit secondary" onClick={()=>onToggleFavourite(product)}>{favourite ? "♥ Remove saved design" : "♡ Save design"}</button>
           </div>
         </div>
+        {related.length > 0 && onSelectRelated && <div className="related-products" data-testid="related-products"><b>You may also like</b><ul>{related.map(item => <li key={item.id}><button type="button" onClick={() => onSelectRelated(item)}>{item.name}</button></li>)}</ul></div>}
       </div>
     </section>
   </div>;
