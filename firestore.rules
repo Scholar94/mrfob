@@ -25,7 +25,9 @@ service cloud.firestore {
         || exists(/databases/$(database)/documents/qualityApprovals/$(orderId));
     }
 
+    function nearEqual(a, b) { return math.abs(a - b) < 0.0005; }
     function validQuotationItems(items, total) {
+      let itemsSum = items[0].amount + items[1].amount + items[2].amount + items[3].amount + items[4].amount + items[5].amount;
       return items is list && items.size() == 6
         && items[0] is map && items[0].keys().hasOnly(['label', 'amount']) && items[0].label == 'Garment / agreed scope' && items[0].amount is number && items[0].amount >= 0
         && items[1] is map && items[1].keys().hasOnly(['label', 'amount']) && items[1].label == 'Fabric' && items[1].amount is number && items[1].amount >= 0
@@ -33,7 +35,12 @@ service cloud.firestore {
         && items[3] is map && items[3].keys().hasOnly(['label', 'amount']) && items[3].label == 'Design' && items[3].amount is number && items[3].amount >= 0
         && items[4] is map && items[4].keys().hasOnly(['label', 'amount']) && items[4].label == 'Accessories' && items[4].amount is number && items[4].amount >= 0
         && items[5] is map && items[5].keys().hasOnly(['label', 'amount']) && items[5].label == 'Delivery' && items[5].amount is number && items[5].amount >= 0
-        && total is number && total == items[0].amount + items[1].amount + items[2].amount + items[3].amount + items[4].amount + items[5].amount;
+        && total is number
+        && (nearEqual(total, itemsSum)
+          || ('quoteDiscount' in request.resource.data
+            && request.resource.data.quoteDiscount is number
+            && request.resource.data.quoteDiscount >= 0
+            && nearEqual(total, itemsSum - request.resource.data.quoteDiscount)));
     }
 
     match /roles/{userId} {
@@ -51,10 +58,13 @@ service cloud.firestore {
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.accountType == resource.data.accountType
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'phone', 'address', 'updatedAt']))
-        || (isSuperAdmin() && request.resource.data.uid == resource.data.uid
+        || ((isSuperAdmin() || hasStaffRole(['manager', 'sales']))
+        && request.resource.data.uid == resource.data.uid
         && request.resource.data.email == resource.data.email
         && request.resource.data.accountType == resource.data.accountType
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'phone', 'address', 'updatedAt']));
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'phone', 'address', 'crmSegment', 'crmPreferences', 'updatedAt'])
+        && (!('crmSegment' in request.resource.data) || request.resource.data.crmSegment in ['New', 'Active', 'Repeat Customer', 'VIP', 'High Value', 'Bridal / Occasion', 'Corporate', 'Dormant'])
+        && (!('crmPreferences' in request.resource.data) || (request.resource.data.crmPreferences is string && request.resource.data.crmPreferences.size() <= 300)));
       allow delete: if isSuperAdmin() && userId != request.auth.uid;
     }
 
@@ -85,14 +95,28 @@ service cloud.firestore {
         && request.resource.data.paymentStatus == resource.data.paymentStatus)
         || (isSuperAdmin()
         && qcStatusAllowed(orderId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'paymentStatus', 'amount', 'amountPaid', 'quotationNote', 'quotationItems', 'quotationStatus', 'quotationSentAt', 'dueDate', 'assignedDesignerUid', 'assignedDesignerName', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'paymentStatus', 'amount', 'amountPaid', 'quotationNote', 'quotationItems', 'quoteDiscount', 'depositRequired', 'paymentDeadline', 'termsNote', 'quotationStatus', 'quotationSentAt', 'dueDate', 'assignedDesignerUid', 'assignedDesignerName', 'updatedAt'])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['assignedDesignerUid']) || request.resource.data.assignedDesignerUid == '' || (request.resource.data.assignedDesignerUid is string && roleOf(request.resource.data.assignedDesignerUid) == 'tailor'))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['assignedDesignerName']) || (request.resource.data.assignedDesignerName is string && request.resource.data.assignedDesignerName.size() <= 160))
         && (!('dueDate' in request.resource.data) || request.resource.data.dueDate is string)
         && (!('amount' in request.resource.data) || (request.resource.data.amount is number && request.resource.data.amount > 0))
         && (!('amountPaid' in request.resource.data) || (request.resource.data.amountPaid is number && request.resource.data.amountPaid >= 0))
+        && (!('quoteDiscount' in request.resource.data) || (request.resource.data.quoteDiscount is number && request.resource.data.quoteDiscount >= 0))
+        && (!('depositRequired' in request.resource.data) || (request.resource.data.depositRequired is number && request.resource.data.depositRequired >= 0))
+        && (!('paymentDeadline' in request.resource.data) || (request.resource.data.paymentDeadline is string && request.resource.data.paymentDeadline.size() <= 60))
+        && (!('termsNote' in request.resource.data) || (request.resource.data.termsNote is string && request.resource.data.termsNote.size() <= 600))
         && (!('quotationItems' in request.resource.data) || validQuotationItems(request.resource.data.quotationItems, request.resource.data.amount))
         && (!('quotationStatus' in request.resource.data) || request.resource.data.quotationStatus in ['sent', 'accepted', 'declined']))
+        || (hasStaffRole(['manager', 'sales'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amount', 'quotationNote', 'quotationItems', 'quoteDiscount', 'depositRequired', 'paymentDeadline', 'termsNote', 'quotationStatus', 'quotationSentAt', 'paymentStatus', 'updatedAt'])
+        && request.resource.data.amount is number && request.resource.data.amount > 0
+        && (!('quoteDiscount' in request.resource.data) || (request.resource.data.quoteDiscount is number && request.resource.data.quoteDiscount >= 0))
+        && (!('depositRequired' in request.resource.data) || (request.resource.data.depositRequired is number && request.resource.data.depositRequired >= 0))
+        && (!('paymentDeadline' in request.resource.data) || (request.resource.data.paymentDeadline is string && request.resource.data.paymentDeadline.size() <= 60))
+        && (!('termsNote' in request.resource.data) || (request.resource.data.termsNote is string && request.resource.data.termsNote.size() <= 600))
+        && validQuotationItems(request.resource.data.quotationItems, request.resource.data.amount)
+        && request.resource.data.quotationStatus == 'sent'
+        && request.resource.data.paymentStatus == 'awaiting_customer_approval')
         || (signedIn()
         && resource.data.customerUid == request.auth.uid
         && resource.data.quotationStatus == 'sent'
@@ -407,17 +431,27 @@ service cloud.firestore {
     match /publicSettings/{settingId} {
       allow read: if settingId in ['siteProfile', 'businessConfig'] || (signedIn() && settingId in ['paymentInstructions','driveIntegration']);
       allow create, update: if isSuperAdmin() && settingId == 'businessConfig'
-        && request.resource.data.keys().hasOnly(['appointmentTypes', 'expenseCategories', 'productCategories', 'stageLabels', 'termsText', 'privacyText', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasAll(['appointmentTypes', 'expenseCategories', 'productCategories', 'stageLabels', 'termsText', 'privacyText', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['appointmentTypes', 'expenseCategories', 'productCategories', 'stageLabels', 'termsText', 'privacyText', 'clothingCategories', 'paymentMethods', 'customMeasurementFields', 'serviceOfferings', 'posDiscountLimits', 'staffRoleMeta', 'notificationPreferences', 'businessRules', 'updatedAt', 'updatedBy'])
         && request.resource.data.appointmentTypes is list && request.resource.data.appointmentTypes.size() >= 1 && request.resource.data.appointmentTypes.size() <= 12
         && request.resource.data.expenseCategories is list && request.resource.data.expenseCategories.size() >= 1 && request.resource.data.expenseCategories.size() <= 20
         && request.resource.data.productCategories is list && request.resource.data.productCategories.size() >= 1 && request.resource.data.productCategories.size() <= 30
         && request.resource.data.stageLabels is map && request.resource.data.stageLabels.size() <= 25
         && request.resource.data.termsText is string && request.resource.data.termsText.size() <= 12000
         && request.resource.data.privacyText is string && request.resource.data.privacyText.size() <= 12000
+        && (!('clothingCategories' in request.resource.data) || (request.resource.data.clothingCategories is list && request.resource.data.clothingCategories.size() >= 1 && request.resource.data.clothingCategories.size() <= 30))
+        && (!('paymentMethods' in request.resource.data) || (request.resource.data.paymentMethods is list && request.resource.data.paymentMethods.size() >= 1 && request.resource.data.paymentMethods.size() <= 15))
+        && (!('customMeasurementFields' in request.resource.data) || (request.resource.data.customMeasurementFields is list && request.resource.data.customMeasurementFields.size() <= 20))
+        && (!('serviceOfferings' in request.resource.data) || (request.resource.data.serviceOfferings is list && request.resource.data.serviceOfferings.size() <= 12))
+        && (!('posDiscountLimits' in request.resource.data) || request.resource.data.posDiscountLimits is map)
+        && (!('staffRoleMeta' in request.resource.data) || request.resource.data.staffRoleMeta is map)
+        && (!('notificationPreferences' in request.resource.data) || request.resource.data.notificationPreferences is map)
+        && (!('businessRules' in request.resource.data) || request.resource.data.businessRules is map)
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.updatedBy == request.auth.uid;
       allow create, update: if isSuperAdmin() && settingId == 'siteProfile'
-        && request.resource.data.keys().hasOnly(['companyName','phone','whatsapp','email','address','openingHours','mission','vision','businessScope','updatedAt','updatedBy'])
+        && request.resource.data.keys().hasAll(['companyName','phone','whatsapp','email','address','openingHours','mission','vision','businessScope','updatedAt','updatedBy'])
+        && request.resource.data.keys().hasOnly(['companyName','phone','whatsapp','email','address','openingHours','mission','vision','businessScope','companyHistory','coreValues','brandPhilosophy','fashionExpertise','leadershipInfo','trainingOverview','updatedAt','updatedBy'])
         && request.resource.data.companyName is string && request.resource.data.companyName.size() <= 120
         && request.resource.data.phone is string && request.resource.data.phone.size() <= 40
         && request.resource.data.whatsapp is string && request.resource.data.whatsapp.size() <= 40
@@ -427,6 +461,12 @@ service cloud.firestore {
         && request.resource.data.mission is string && request.resource.data.mission.size() <= 600
         && request.resource.data.vision is string && request.resource.data.vision.size() <= 600
         && request.resource.data.businessScope is string && request.resource.data.businessScope.size() <= 1000
+        && (!('companyHistory' in request.resource.data) || (request.resource.data.companyHistory is string && request.resource.data.companyHistory.size() <= 2000))
+        && (!('coreValues' in request.resource.data) || (request.resource.data.coreValues is string && request.resource.data.coreValues.size() <= 2000))
+        && (!('brandPhilosophy' in request.resource.data) || (request.resource.data.brandPhilosophy is string && request.resource.data.brandPhilosophy.size() <= 2000))
+        && (!('fashionExpertise' in request.resource.data) || (request.resource.data.fashionExpertise is string && request.resource.data.fashionExpertise.size() <= 2000))
+        && (!('leadershipInfo' in request.resource.data) || (request.resource.data.leadershipInfo is string && request.resource.data.leadershipInfo.size() <= 2000))
+        && (!('trainingOverview' in request.resource.data) || (request.resource.data.trainingOverview is string && request.resource.data.trainingOverview.size() <= 2000))
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.updatedBy == request.auth.uid;
       allow create, update: if isSuperAdmin() && settingId == 'paymentInstructions'
@@ -604,7 +644,6 @@ service cloud.firestore {
     // ---- Materials, suppliers and stock movements (master prompt section 13) ----
     // Material quantities may only change together with an append-only movement whose arithmetic matches.
     function isStockManager() { return isSuperAdmin() || hasStaffRole(['manager']); }
-    function nearEqual(a, b) { return math.abs(a - b) < 0.0005; }
     match /suppliers/{supplierId} {
       allow read: if isStockManager();
       allow create: if isStockManager()
@@ -664,32 +703,36 @@ service cloud.firestore {
 
     // ---- POS shifts (master prompt section 14) ----
     // One open shift per cashier (marker document); a closed shift is immutable and its arithmetic is checked.
+    function canOperatePos() { return isSuperAdmin() || hasStaffRole(['manager', 'sales']); }
     match /posOpenShifts/{cashierUid} {
-      allow read: if isSuperAdmin();
-      allow create: if isSuperAdmin() && cashierUid == request.auth.uid
+      allow read: if canOperatePos();
+      allow create: if canOperatePos() && cashierUid == request.auth.uid
         && request.resource.data.keys().hasOnly(['shiftId', 'openedAt'])
         && request.resource.data.shiftId is string
         && getAfter(/databases/$(database)/documents/posShifts/$(request.resource.data.shiftId)).data.cashierUid == request.auth.uid
         && getAfter(/databases/$(database)/documents/posShifts/$(request.resource.data.shiftId)).data.status == 'open';
       allow update: if false;
-      allow delete: if isSuperAdmin() && cashierUid == request.auth.uid;
+      allow delete: if canOperatePos() && cashierUid == request.auth.uid;
     }
     match /posShifts/{shiftId} {
-      allow read: if isSuperAdmin() || isFinanceOfficer();
-      allow create: if isSuperAdmin()
+      allow read: if canOperatePos() || isFinanceOfficer();
+      allow create: if canOperatePos()
         && request.resource.data.keys().hasOnly(['cashierUid', 'cashierName', 'status', 'openingCashKobo', 'openedAt'])
         && request.resource.data.cashierUid == request.auth.uid
         && request.resource.data.status == 'open'
         && request.resource.data.openingCashKobo is int && request.resource.data.openingCashKobo >= 0
         && request.resource.data.cashierName is string && request.resource.data.cashierName.size() > 0
         && !exists(/databases/$(database)/documents/posOpenShifts/$(request.auth.uid));
-      allow update: if isSuperAdmin()
+      allow update: if canOperatePos()
         && resource.data.status == 'open' && resource.data.cashierUid == request.auth.uid
         && request.resource.data.status == 'closed'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'closedAt', 'salesCount', 'grossSalesKobo', 'cashSalesKobo', 'otherSalesKobo', 'methodTotals', 'expectedCashKobo', 'actualCashKobo', 'varianceKobo', 'notes'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'closedAt', 'salesCount', 'grossSalesKobo', 'cashSalesKobo', 'otherSalesKobo', 'returnsCount', 'cashReturnsKobo', 'totalReturnsKobo', 'methodTotals', 'expectedCashKobo', 'actualCashKobo', 'varianceKobo', 'notes'])
         && request.resource.data.salesCount is int && request.resource.data.salesCount >= 0
         && request.resource.data.grossSalesKobo is int && request.resource.data.cashSalesKobo is int && request.resource.data.otherSalesKobo is int
-        && request.resource.data.expectedCashKobo == resource.data.openingCashKobo + request.resource.data.cashSalesKobo
+        && (!('returnsCount' in request.resource.data) || (request.resource.data.returnsCount is int && request.resource.data.returnsCount >= 0))
+        && (!('cashReturnsKobo' in request.resource.data) || (request.resource.data.cashReturnsKobo is int && request.resource.data.cashReturnsKobo >= 0))
+        && (!('totalReturnsKobo' in request.resource.data) || (request.resource.data.totalReturnsKobo is int && request.resource.data.totalReturnsKobo >= 0))
+        && request.resource.data.expectedCashKobo == resource.data.openingCashKobo + request.resource.data.cashSalesKobo - (('cashReturnsKobo' in request.resource.data) ? request.resource.data.cashReturnsKobo : 0)
         && request.resource.data.actualCashKobo is int && request.resource.data.actualCashKobo >= 0
         && request.resource.data.varianceKobo == request.resource.data.actualCashKobo - request.resource.data.expectedCashKobo
         && (request.resource.data.varianceKobo == 0 || (request.resource.data.notes is string && request.resource.data.notes.size() > 0));
@@ -706,18 +749,22 @@ service cloud.firestore {
     match /staffProfiles/{staffUid} {
       allow read: if isSuperAdmin() || hasStaffRole(['manager']) || (signedIn() && request.auth.uid == staffUid);
       allow create: if isSuperAdmin()
-        && request.resource.data.keys().hasOnly(['fullName', 'phone', 'department', 'employmentStatus', 'startDate', 'notes', 'role', 'email', 'staffId', 'createdAt', 'updatedAt', 'createdBy'])
+        && request.resource.data.keys().hasOnly(['fullName', 'phone', 'department', 'employmentStatus', 'startDate', 'notes', 'photoUrl', 'photoDriveFileId', 'role', 'email', 'staffId', 'createdAt', 'updatedAt', 'createdBy'])
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.fullName is string && request.resource.data.fullName.size() > 0 && request.resource.data.fullName.size() <= 120
         && request.resource.data.department in ['Production', 'Sales', 'Management', 'Finance', 'Institute', 'Administration']
         && request.resource.data.employmentStatus in ['Active', 'On leave', 'Suspended', 'Terminated']
+        && (!('photoUrl' in request.resource.data) || (request.resource.data.photoUrl is string && request.resource.data.photoUrl.size() <= 1500))
+        && (!('photoDriveFileId' in request.resource.data) || (request.resource.data.photoDriveFileId is string && request.resource.data.photoDriveFileId.size() <= 200))
         && request.resource.data.staffId is string && request.resource.data.staffId.matches('STF-[0-9]{4,}')
         && getAfter(/databases/$(database)/documents/staffIdClaims/$(request.resource.data.staffId)).data.uid == staffUid;
       allow update: if isSuperAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'phone', 'department', 'employmentStatus', 'startDate', 'notes', 'role', 'email', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'phone', 'department', 'employmentStatus', 'startDate', 'notes', 'photoUrl', 'photoDriveFileId', 'role', 'email', 'updatedAt'])
         && request.resource.data.fullName is string && request.resource.data.fullName.size() > 0
         && request.resource.data.department in ['Production', 'Sales', 'Management', 'Finance', 'Institute', 'Administration']
-        && request.resource.data.employmentStatus in ['Active', 'On leave', 'Suspended', 'Terminated'];
+        && request.resource.data.employmentStatus in ['Active', 'On leave', 'Suspended', 'Terminated']
+        && (!('photoUrl' in request.resource.data) || (request.resource.data.photoUrl is string && request.resource.data.photoUrl.size() <= 1500))
+        && (!('photoDriveFileId' in request.resource.data) || (request.resource.data.photoDriveFileId is string && request.resource.data.photoDriveFileId.size() <= 200));
       allow delete: if false;
     }
     // A claim document makes each staff ID unique: it can be created once and never changed.
@@ -741,12 +788,12 @@ service cloud.firestore {
     match /deliveries/{deliveryOrderId} {
       allow read: if isStockManager() || (signedIn() && resource.data.customerUid == request.auth.uid);
       allow create: if isStockManager()
-        && request.resource.data.keys().hasOnly(['orderId', 'orderNumber', 'customerUid', 'method', 'status', 'deliveryAddress', 'dispatchDate', 'collectionDate', 'recipientName', 'customerConfirmed', 'proofNote', 'notes', 'responsibleStaffUid', 'responsibleStaffName', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['orderId', 'orderNumber', 'customerUid', 'method', 'status', 'deliveryAddress', 'dispatchDate', 'collectionDate', 'recipientName', 'customerConfirmed', 'proofNote', 'proofPhotoUrl', 'proofDriveFileId', 'proofFileName', 'notes', 'responsibleStaffUid', 'responsibleStaffName', 'createdAt', 'updatedAt'])
         && request.resource.data.orderId == deliveryOrderId
         && validDelivery(request.resource.data);
       allow update: if isStockManager()
         && resource.data.status != 'delivered'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['method', 'status', 'deliveryAddress', 'dispatchDate', 'collectionDate', 'recipientName', 'customerConfirmed', 'proofNote', 'notes', 'responsibleStaffUid', 'responsibleStaffName', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['method', 'status', 'deliveryAddress', 'dispatchDate', 'collectionDate', 'recipientName', 'customerConfirmed', 'proofNote', 'proofPhotoUrl', 'proofDriveFileId', 'proofFileName', 'notes', 'responsibleStaffUid', 'responsibleStaffName', 'updatedAt'])
         && validDelivery(request.resource.data);
       allow delete: if false;
     }
@@ -821,11 +868,16 @@ service cloud.firestore {
     }
 
     match /sales/{saleId} {
-      allow create: if isSuperAdmin()
-        && request.resource.data.keys().hasOnly(['receiptNumber', 'customerName', 'items', 'subtotal', 'total', 'totalCost', 'grossProfit', 'amountPaid', 'balance', 'paymentStatus', 'paymentMethod', 'currency', 'createdAt', 'createdBy'])
+      allow create: if canOperatePos()
+        && request.resource.data.keys().hasOnly(['receiptNumber', 'customerName', 'items', 'subtotal', 'discountPercent', 'discountAmount', 'taxRatePercent', 'taxLabel', 'taxAmount', 'total', 'totalCost', 'grossProfit', 'amountPaid', 'balance', 'paymentStatus', 'paymentMethod', 'currency', 'createdAt', 'createdBy'])
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.receiptNumber is string
-        && request.resource.data.items is list
+        && request.resource.data.items is list && request.resource.data.items.size() > 0
+        && (!('discountPercent' in request.resource.data) || (request.resource.data.discountPercent is number && request.resource.data.discountPercent >= 0 && request.resource.data.discountPercent <= 100))
+        && (!('discountAmount' in request.resource.data) || (request.resource.data.discountAmount is number && request.resource.data.discountAmount >= 0))
+        && (!('taxRatePercent' in request.resource.data) || (request.resource.data.taxRatePercent is number && request.resource.data.taxRatePercent >= 0))
+        && (!('taxLabel' in request.resource.data) || request.resource.data.taxLabel is string)
+        && (!('taxAmount' in request.resource.data) || (request.resource.data.taxAmount is number && request.resource.data.taxAmount >= 0))
         && request.resource.data.total is number && request.resource.data.total >= 0
         && request.resource.data.totalCost is number && request.resource.data.totalCost >= 0
         && request.resource.data.grossProfit is number
@@ -901,7 +953,7 @@ service cloud.firestore {
         && (!('barcode' in request.resource.data) || (request.resource.data.barcode is string && request.resource.data.barcode.size() <= 64))
         && request.resource.data.fabricOptions is list && request.resource.data.fabricOptions.size() <= 12
         && request.resource.data.customizationOptions is list && request.resource.data.customizationOptions.size() <= 12;
-      allow update: if isSuperAdmin()
+      allow update: if (isSuperAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'sku', 'category', 'description', 'price', 'costPrice', 'imageUrl', 'galleryImages', 'availableColors', 'fabricOptions', 'customizationOptions', 'availableSizes', 'featured', 'barcode', 'published', 'availability', 'active', 'stock', 'updatedAt'])
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 160
         && request.resource.data.sku is string && request.resource.data.sku.size() > 0 && request.resource.data.sku.size() <= 80
@@ -917,12 +969,16 @@ service cloud.firestore {
         && (!('featured' in request.resource.data) || request.resource.data.featured is bool)
         && (!('published' in request.resource.data) || request.resource.data.published is bool)
         && (!('availability' in request.resource.data) || request.resource.data.availability in ['available', 'made_to_order', 'sold_out'])
-        && (!('barcode' in request.resource.data) || (request.resource.data.barcode is string && request.resource.data.barcode.size() <= 64));
+        && (!('barcode' in request.resource.data) || (request.resource.data.barcode is string && request.resource.data.barcode.size() <= 64)))
+        || (hasStaffRole(['manager', 'sales'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'updatedAt'])
+        && request.resource.data.stock is int && request.resource.data.stock >= 0
+        && request.resource.data.updatedAt is timestamp);
       allow delete: if isSuperAdmin();
     }
 
     match /inventoryMovements/{movementId} {
-      allow create: if isSuperAdmin()
+      allow create: if (isSuperAdmin() || (hasStaffRole(['manager', 'sales']) && request.resource.data.reason in ['sale', 'pos_return']))
         && request.resource.data.keys().hasOnly(['productId', 'productName', 'sku', 'type', 'quantity', 'previousStock', 'newStock', 'createdAt', 'createdBy', 'reason', 'receiptNumber'])
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.productId is string
@@ -940,7 +996,7 @@ service cloud.firestore {
               && request.resource.data.newStock == request.resource.data.previousStock + request.resource.data.quantity)
           || (request.resource.data.type == 'out'
               && request.resource.data.newStock == request.resource.data.previousStock - request.resource.data.quantity));
-      allow read: if isSuperAdmin() || hasStaffRole(['manager']);
+      allow read: if isSuperAdmin() || hasStaffRole(['manager', 'sales']) || isFinanceOfficer();
       allow update, delete: if false;
     }
 
@@ -948,7 +1004,7 @@ service cloud.firestore {
     // Measurements are never overwritten silently: each edit bumps `revision` and writes the PREVIOUS values to
     // measurements/{id}/revisions/{n} in the same batch. Revision records cannot be edited or deleted.
     function measurementEditKeys() {
-      return ['customerName', 'profileName', 'garmentType', 'chest', 'waist', 'hip', 'shoulder', 'sleeve', 'length', 'neck', 'inseam', 'bicep', 'wrist', 'armhole', 'shirtLength', 'acrossBack', 'outseam', 'thigh', 'knee', 'ankle', 'frontRise', 'backRise', 'bust', 'underBust', 'bustPoint', 'dressLength', 'waistToHip', 'skirtLength', 'jacketLength', 'blouseLength', 'abdomen', 'upperArm', 'elbow', 'shoulderToBust', 'bustSeparation', 'frontWaistLength', 'backWaistLength', 'upperWaist', 'crotch', 'trouserWaist', 'trouserHip', 'notes', 'updatedAt'];
+      return ['customerName', 'profileName', 'garmentType', 'chest', 'waist', 'hip', 'shoulder', 'sleeve', 'length', 'neck', 'inseam', 'bicep', 'wrist', 'armhole', 'shirtLength', 'acrossBack', 'outseam', 'thigh', 'knee', 'ankle', 'frontRise', 'backRise', 'bust', 'underBust', 'bustPoint', 'dressLength', 'waistToHip', 'skirtLength', 'jacketLength', 'blouseLength', 'abdomen', 'upperArm', 'elbow', 'shoulderToBust', 'bustSeparation', 'frontWaistLength', 'backWaistLength', 'upperWaist', 'crotch', 'trouserWaist', 'trouserHip', 'customFields', 'notes', 'updatedAt'];
     }
     function measurementRevisionOk(measurementId) {
       return request.resource.data.revision is int
@@ -959,11 +1015,13 @@ service cloud.firestore {
     match /measurements/{measurementId} {
       allow create: if signedIn() && (
         (request.resource.data.customerUid == request.auth.uid
-          && request.resource.data.keys().hasOnly(['customerUid', 'customerName', 'profileName', 'garmentType', 'chest', 'waist', 'hip', 'shoulder', 'sleeve', 'length', 'neck', 'inseam', 'bicep', 'wrist', 'armhole', 'shirtLength', 'acrossBack', 'outseam', 'thigh', 'knee', 'ankle', 'frontRise', 'backRise', 'bust', 'underBust', 'bustPoint', 'dressLength', 'waistToHip', 'skirtLength', 'jacketLength', 'blouseLength', 'abdomen', 'upperArm', 'elbow', 'shoulderToBust', 'bustSeparation', 'frontWaistLength', 'backWaistLength', 'upperWaist', 'crotch', 'trouserWaist', 'trouserHip', 'notes', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['customerUid', 'customerName', 'profileName', 'garmentType', 'chest', 'waist', 'hip', 'shoulder', 'sleeve', 'length', 'neck', 'inseam', 'bicep', 'wrist', 'armhole', 'shirtLength', 'acrossBack', 'outseam', 'thigh', 'knee', 'ankle', 'frontRise', 'backRise', 'bust', 'underBust', 'bustPoint', 'dressLength', 'waistToHip', 'skirtLength', 'jacketLength', 'blouseLength', 'abdomen', 'upperArm', 'elbow', 'shoulderToBust', 'bustSeparation', 'frontWaistLength', 'backWaistLength', 'upperWaist', 'crotch', 'trouserWaist', 'trouserHip', 'customFields', 'notes', 'createdAt', 'updatedAt'])
+          && (!('customFields' in request.resource.data) || request.resource.data.customFields is map)
           && request.resource.data.createdAt is timestamp
           && request.resource.data.updatedAt is timestamp)
         || ((isSuperAdmin() || hasStaffRole(['manager', 'tailor']))
-          && request.resource.data.keys().hasOnly(['customerUid', 'customerName', 'profileName', 'garmentType', 'chest', 'waist', 'hip', 'shoulder', 'sleeve', 'length', 'neck', 'inseam', 'bicep', 'wrist', 'armhole', 'shirtLength', 'acrossBack', 'outseam', 'thigh', 'knee', 'ankle', 'frontRise', 'backRise', 'bust', 'underBust', 'bustPoint', 'dressLength', 'waistToHip', 'skirtLength', 'jacketLength', 'blouseLength', 'abdomen', 'upperArm', 'elbow', 'shoulderToBust', 'bustSeparation', 'frontWaistLength', 'backWaistLength', 'upperWaist', 'crotch', 'trouserWaist', 'trouserHip', 'notes', 'entrySource', 'createdByUid', 'createdByName', 'verificationStatus', 'verificationNote', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['customerUid', 'customerName', 'profileName', 'garmentType', 'chest', 'waist', 'hip', 'shoulder', 'sleeve', 'length', 'neck', 'inseam', 'bicep', 'wrist', 'armhole', 'shirtLength', 'acrossBack', 'outseam', 'thigh', 'knee', 'ankle', 'frontRise', 'backRise', 'bust', 'underBust', 'bustPoint', 'dressLength', 'waistToHip', 'skirtLength', 'jacketLength', 'blouseLength', 'abdomen', 'upperArm', 'elbow', 'shoulderToBust', 'bustSeparation', 'frontWaistLength', 'backWaistLength', 'upperWaist', 'crotch', 'trouserWaist', 'trouserHip', 'customFields', 'notes', 'entrySource', 'createdByUid', 'createdByName', 'verificationStatus', 'verificationNote', 'createdAt', 'updatedAt'])
+          && (!('customFields' in request.resource.data) || request.resource.data.customFields is map)
           && request.resource.data.customerUid is string
           && get(/databases/$(database)/documents/users/$(request.resource.data.customerUid)).data.accountType == 'customer'
           && request.resource.data.entrySource == 'designer'
@@ -1522,11 +1580,14 @@ service cloud.firestore {
     }
 
     match /siteMedia/{mediaId} {
+      function validMediaCategory(cat) {
+        return cat in ['Collections','Fashion shows','Promotional videos','Training','Company news','Gallery','Company theme song','Completed outfits','Traditional fashion','Corporate fashion','Casual wear','Wedding outfits','Special occasion clothing','Ready-to-wear collections','Behind-the-scenes production','Fashion exhibitions'];
+      }
       function validSiteMedia(data) {
         return data.keys().hasOnly(['title','description','category','mediaType','fileName','contentType','size','driveFileId','driveUrl','previewUrl','drivePreviewUrl','visibility','published','uploadedByUid','createdAt','updatedAt'])
           && data.title is string && data.title.size() > 0 && data.title.size() <= 100
           && data.description is string && data.description.size() <= 500
-          && data.category in ['Collections','Fashion shows','Promotional videos','Training','Company news','Gallery','Company theme song']
+          && validMediaCategory(data.category)
           && data.mediaType in ['image','video','audio']
           && data.fileName is string && data.contentType in ['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime','audio/mpeg','audio/mp4','audio/wav','audio/ogg']
           && data.size is int && data.size > 0
@@ -1543,7 +1604,10 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp;
       allow update: if (isSuperAdmin() || hasStaffRole(['manager']))
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['published','updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','description','category','published','updatedAt'])
+        && (!('title' in request.resource.data) || (request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100))
+        && (!('description' in request.resource.data) || (request.resource.data.description is string && request.resource.data.description.size() <= 500))
+        && (!('category' in request.resource.data) || validMediaCategory(request.resource.data.category))
         && request.resource.data.published is bool
         && request.resource.data.updatedAt is timestamp;
       allow delete: if isSuperAdmin() || hasStaffRole(['manager']);
@@ -1613,8 +1677,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['actorUid','actorRole','action','entityType','entityId','summary','createdAt'])
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.actorRole == roleOf(request.auth.uid)
-        && request.resource.data.action in ['customer_benefits_updated','referral_reviewed','corporate_request_updated','fabric_created','fabric_updated','fabric_archived','privacy_request_updated','refund_status_updated','payment_declaration_reviewed','appointment_status_updated','staff_role_assigned','inventory_stock_adjusted','company_profile_updated','payment_instructions_updated','appointment_assignment_updated','designer_availability_updated','institute_application_reviewed','training_payment_verified','institute_enrollment_withdrawn','drive_lesson_access_granted','drive_lesson_access_revoked','order_assigned','order_production_updated','order_delivery_date_updated','faq_created','faq_updated','faq_archived','system_record_deleted','system_record_restored','system_record_permanently_deleted','system_record_drive_files_trashed']
-        && request.resource.data.entityType in ['customerBenefits','referral','corporateRequest','fabric','privacyRequest','paymentDeclaration','appointment','role','product','companyProfile','paymentInstructions','refund','designerAvailability','instituteApplication','instituteEnrollment','order','faq','systemRecord']
+        && request.resource.data.action in ['customer_benefits_updated','customer_crm_updated','crm_followup_scheduled','referral_reviewed','corporate_request_updated','fabric_created','fabric_updated','fabric_archived','privacy_request_updated','refund_status_updated','payment_declaration_reviewed','appointment_status_updated','staff_role_assigned','staff_profile_created','staff_profile_updated','inventory_stock_adjusted','company_profile_updated','payment_instructions_updated','appointment_assignment_updated','designer_availability_updated','institute_application_reviewed','training_payment_verified','institute_enrollment_withdrawn','drive_lesson_access_granted','drive_lesson_access_revoked','drive_integration_configured','order_assigned','order_production_updated','order_delivery_date_updated','quotation_sent','measurement_corrected','material_created','material_archived','material_restored','stock_in','stock_out','stock_adjust','stock_transfer','production_task_created','production_task_in_progress','production_task_blocked','production_task_done','quality_inspection_approved','quality_inspection_rejected','delivery_pending','delivery_dispatched','delivery_delivered','website_media_uploaded','website_media_updated','contact_enquiry_updated','business_config_updated','pos_shift_opened','pos_shift_closed','pos_return_recorded','product_archived','product_restored','public_catalogue_synced','faq_created','faq_updated','faq_archived','system_record_deleted','system_record_restored','system_record_permanently_deleted','system_record_drive_files_trashed']
+        && request.resource.data.entityType in ['customer','customerFollowUp','customerBenefits','referral','corporateRequest','fabric','privacyRequest','paymentDeclaration','appointment','role','staffProfile','product','material','companyProfile','paymentInstructions','settings','driveIntegration','refund','designerAvailability','instituteApplication','instituteEnrollment','order','measurement','posShift','posReturn','siteMedia','contactEnquiry','faq','systemRecord']
         && request.resource.data.entityId is string
         && request.resource.data.entityId.size() <= 150
         && request.resource.data.summary is string
@@ -1752,6 +1816,61 @@ service cloud.firestore {
         && request.resource.data.status in ['subscribed','unsubscribed']
         && request.resource.data.updatedAt is timestamp;
       allow delete: if isSuperAdmin();
+    }
+
+    match /contactEnquiries/{enquiryId} {
+      allow create: if request.resource.data.keys().hasOnly(['reference','enquiryType','name','email','phone','organisation','subject','message','status','createdAt'])
+        && request.resource.data.enquiryType in ['general','business']
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 120
+        && request.resource.data.email is string && request.resource.data.email.matches('.*@.*[.].*') && request.resource.data.email.size() <= 160
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 40
+        && request.resource.data.organisation is string && request.resource.data.organisation.size() <= 160
+        && request.resource.data.subject is string && request.resource.data.subject.size() >= 3 && request.resource.data.subject.size() <= 160
+        && request.resource.data.message is string && request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 2000
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt is timestamp;
+      allow read: if isSuperAdmin() || hasStaffRole(['manager','sales']);
+      allow update: if (isSuperAdmin() || hasStaffRole(['manager','sales']))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','handledBy'])
+        && request.resource.data.status in ['new','in_progress','resolved']
+        && request.resource.data.handledBy == request.auth.uid
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if isSuperAdmin();
+    }
+
+    match /customerFollowUps/{followUpId} {
+      allow read: if isSuperAdmin() || hasStaffRole(['manager','sales']);
+      allow create: if (isSuperAdmin() || hasStaffRole(['manager','sales']))
+        && request.resource.data.keys().hasOnly(['customerUid','customerName','customerPhone','dueDate','channel','subject','notes','status','assignedToUid','assignedToName','createdAt','updatedAt'])
+        && request.resource.data.customerUid is string && request.resource.data.customerUid.size() > 0
+        && request.resource.data.dueDate is string && request.resource.data.dueDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.channel in ['WhatsApp','Phone Call','Portal Message','Email','In-Person Visit']
+        && request.resource.data.subject is string && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() <= 200
+        && request.resource.data.notes is string && request.resource.data.notes.size() <= 1000
+        && request.resource.data.status == 'scheduled'
+        && request.resource.data.assignedToUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+      allow update: if (isSuperAdmin() || hasStaffRole(['manager','sales']))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','completedAt','updatedAt'])
+        && request.resource.data.status in ['scheduled','completed','cancelled']
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if isSuperAdmin();
+    }
+
+    match /posReturns/{returnId} {
+      allow read: if isSuperAdmin() || hasStaffRole(['manager','sales']) || isFinanceOfficer();
+      allow create: if canOperatePos()
+        && request.resource.data.keys().hasOnly(['saleId','receiptNumber','productId','productName','quantity','refundAmount','refundMethod','reason','cashierUid','cashierName','createdAt'])
+        && request.resource.data.saleId is string && request.resource.data.saleId.size() > 0
+        && request.resource.data.productId is string && request.resource.data.productId.size() > 0
+        && request.resource.data.quantity is int && request.resource.data.quantity > 0
+        && request.resource.data.refundAmount is number && request.resource.data.refundAmount >= 0
+        && request.resource.data.reason is string && request.resource.data.reason.size() >= 4 && request.resource.data.reason.size() <= 300
+        && request.resource.data.cashierUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && existsAfter(/databases/$(database)/documents/products/$(request.resource.data.productId));
+      allow update, delete: if false;
     }
 
     // Super Admin may delete ordinary business records system-wide, but must not

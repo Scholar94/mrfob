@@ -15,7 +15,7 @@ export default function SupportConversation({ ticket, user, canManageSupport, se
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!expanded || !ticket?.id || !user?.uid) return undefined;
+    if (!expanded || !ticket?.id || !user?.uid || !db) return undefined;
     const source = query(collection(db, "supportTickets", ticket.id, "messages"), orderBy("createdAt", "asc"));
     return onSnapshot(source, snapshot => {
       setMessages(snapshot.docs.map(item => ({ id: item.id, ...item.data() })));

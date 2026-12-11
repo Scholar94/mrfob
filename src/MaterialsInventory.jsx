@@ -70,6 +70,7 @@ export default function MaterialsInventory({ user, claims, orders = [] }) {
   const [lowOnly, setLowOnly] = useState(false);
 
   async function load() {
+    if (!db) { setLoading(false); return; }
     setLoading(true); setError("");
     try {
       const [m, s, mv] = await Promise.all([

@@ -9,6 +9,7 @@ export default function AuditLogViewer() {
   const [search, setSearch] = useState("");
 
   async function refresh() {
+    if (!db) { setLoading(false); return; }
     setLoading(true); setError("");
     try {
       const snapshot = await getDocs(query(collection(db, "auditLogs"), orderBy("createdAt", "desc"), limit(150)));

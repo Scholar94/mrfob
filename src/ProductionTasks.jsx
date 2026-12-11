@@ -19,6 +19,7 @@ export default function ProductionTasks({ user, claims, orders = [] }) {
   const [statusFilter, setStatusFilter] = useState("");
 
   async function load() {
+    if (!db || !user?.uid) { setLoading(false); return; }
     setLoading(true); setError("");
     try {
       const base = collection(db, "productionTasks");

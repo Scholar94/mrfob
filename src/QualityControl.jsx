@@ -56,6 +56,7 @@ export default function QualityControl({ user, claims, orders = [] }) {
   const [form, setForm] = useState(blankForm);
 
   async function load() {
+    if (!db) { setLoading(false); return; }
     setLoading(true); setError("");
     try {
       const base = collection(db, "qualityInspections");

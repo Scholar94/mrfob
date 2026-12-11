@@ -3,11 +3,12 @@ import { collection, doc, getDocs, orderBy, query, serverTimestamp, writeBatch }
 import { db } from "./firebase.js";
 import { recordAuditEvent } from "./auditLog.js";
 import { buildRevision, buildTimeline, roundCm, validateCorrection } from "./measurementHistory.js";
+import { printMeasurementSheetDocument } from "./printDoc.js";
 
 const label = key => key.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase());
 const show = v => (v === null || v === undefined || v === "" ? "—" : String(v));
 
-export default function MeasurementHistory({ measurement, fieldKeys, user, claims, canCorrect = false, onChanged }) {
+export default function MeasurementHistory({ measurement, fieldKeys, user, claims, canCorrect = false, customerName = "", onChanged }) {
   const [open, setOpen] = useState(false);
   const [timeline, setTimeline] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -22,10 +23,21 @@ export default function MeasurementHistory({ measurement, fieldKeys, user, claim
     setLoading(true); setError("");
     try {
       const snap = await getDocs(query(collection(db, "measurements", measurement.id, "revisions"), orderBy("revision", "asc")));
-      setTimeline(buildTimeline(current, snap.docs.map(d => d.data()), fieldKeys));
-    } catch (err) { setError(err.message || "Could not load the measurement history."); } finally { setLoading(false); }
+      const built = buildTimeline(current, snap.docs.map(d => d.data()), fieldKeys);
+      setTimeline(built);
+      return built;
+    } catch (err) { setError(err.message || "Could not load the measurement history."); return []; } finally { setLoading(false); }
   }
   async function toggle() { const next = !open; setOpen(next); if (next) await load(); }
+  async function handlePrintSheet() {
+    let loadedRevs = timeline;
+    if (!loadedRevs.length && revisionCount > 0) loadedRevs = await load();
+    printMeasurementSheetDocument(measurement, {
+      customerName: customerName || measurement.customerName || measurement.customerEmail || "",
+      fieldKeys,
+      revisions: loadedRevs
+    });
+  }
 
   async function correct(e) {
     e.preventDefault(); setError(""); setMessage("");
@@ -47,7 +59,10 @@ export default function MeasurementHistory({ measurement, fieldKeys, user, claim
   }
 
   return <div className="measurement-history" data-testid={`mh-${measurement.id}`}>
-    <button type="button" className="portal-submit secondary" onClick={toggle} aria-expanded={open}>{open ? "Hide history" : `Revision history (${revisionCount})`}</button>
+    <div className="portal-actions">
+      <button type="button" className="portal-submit secondary" onClick={toggle} aria-expanded={open}>{open ? "Hide history" : `Revision history (${revisionCount})`}</button>
+      <button type="button" className="portal-submit secondary" onClick={handlePrintSheet}>Print measurement sheet</button>
+    </div>
     {open && <div className="measurement-history-panel">
       {error && <p className="portal-error" role="alert">{error}</p>}{message && <p className="portal-success" role="status">{message}</p>}
       {canCorrect && <form className="portal-form" onSubmit={correct} data-testid="mh-correct">
@@ -64,3 +79,4 @@ export default function MeasurementHistory({ measurement, fieldKeys, user, claim
     </div>}
   </div>;
 }
+

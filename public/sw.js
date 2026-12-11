@@ -1,5 +1,6 @@
-const CACHE = "mrfob-shell-v5";
-const SHELL = ["/mrfob/", "/mrfob/offline.html", "/mrfob/manifest.webmanifest", "/mrfob/mr-fop-app-logo.webp", "/mrfob/mr-fop-website-logo.webp", "/mrfob/mr-fop-fashion-institute-logo.webp"];
+const CACHE = "mrfob-shell-v6";
+const BASE = new URL("./", self.location).pathname;
+const SHELL = [BASE, BASE + "offline.html", BASE + "manifest.webmanifest", BASE + "mr-fop-app-logo.webp", BASE + "mr-fop-website-logo.webp", BASE + "mr-fop-fashion-institute-logo.webp"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
@@ -19,7 +20,7 @@ self.addEventListener("fetch", event => {
 
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).catch(async () => {
-      const offline = await caches.match("/mrfob/offline.html");
+      const offline = await caches.match(BASE + "offline.html");
       return offline || new Response("You are offline. Reconnect and try again.", {
         status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" }
       });

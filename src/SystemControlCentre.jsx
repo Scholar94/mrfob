@@ -115,7 +115,7 @@ export default function SystemControlCentre({ user, claims }) {
   }, [rows, search]);
 
   async function loadRecords(reset = true) {
-    if (!claims?.superAdmin) return;
+    if (!claims?.superAdmin || !db) return;
     setLoading(true); setError(""); setNotice("");
     try {
       const base = selectedCollection.startsWith("group:") ? collectionGroup(db, selectedCollection.slice(6)) : collection(db, selectedCollection);
@@ -131,7 +131,7 @@ export default function SystemControlCentre({ user, claims }) {
   }
 
   async function loadRecycleBin(reset = true) {
-    if (!claims?.superAdmin) return;
+    if (!claims?.superAdmin || !db) return;
     setLoading(true); setError("");
     try {
       const q = reset || !binLastDoc

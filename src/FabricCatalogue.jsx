@@ -55,7 +55,7 @@ export default function FabricCatalogue({ admin = false, user = null, claims = {
 
   async function save(event) {
     event.preventDefault();
-    if (!admin || !user) return;
+    if (!admin || !user || !db) return;
     const name = form.name.trim(), color = form.color.trim(), texture = form.texture.trim();
     const priceRange = form.priceRange.trim();
     const suitableCategories = form.suitableCategories.split(",").map(x => x.trim()).filter(Boolean).slice(0, 12);
@@ -82,7 +82,7 @@ export default function FabricCatalogue({ admin = false, user = null, claims = {
   }
 
   async function archive(item) {
-    if (!admin || !window.confirm("Remove this fabric from the public catalogue? The record will be archived, not deleted.")) return;
+    if (!admin || !db || !window.confirm("Remove this fabric from the public catalogue? The record will be archived, not deleted.")) return;
     setBusy(true); setError(""); setNotice("");
     try { await updateDoc(doc(db, "fabrics", item.id), { active: false, updatedAt: serverTimestamp() }); await recordAuditEvent({ user, claims, action: "fabric_archived", entityType: "fabric", entityId: item.id, summary: "Archived fabric " + item.name + "." }); setNotice("Fabric archived from the public catalogue."); await refresh(); }
     catch (err) { setError(err.message || "Could not archive this fabric."); }

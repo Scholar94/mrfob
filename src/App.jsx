@@ -14,6 +14,8 @@ import NewsletterSignup from "./NewsletterSignup.jsx";
 import PublicRoutePage from "./PublicRoutePage.jsx";
 import WelcomeExperience from "./WelcomeExperience.jsx";
 import StyleRecommendations from "./StyleRecommendations.jsx";
+import ContactEnquiryForm from "./ContactEnquiryForm.jsx";
+import { getBasePath, withBase } from "./baseUrl.js";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { db, firebaseReady } from "./firebase.js";
 
@@ -43,6 +45,8 @@ const services = [
 const ROUTE_DESCRIPTIONS = {
   "/": "Bespoke fashion, bridal wear, industrial tailoring and practical fashion training in Ijebu Ode, Ogun State, Nigeria.",
   "/about": "Learn about MR FOP FASHIONS, our craftsmanship, bespoke clothing, industrial tailoring and practical fashion education in Ijebu Ode.",
+  "/services": "Explore bespoke tailoring, custom clothing, ready-to-wear fashion, corporate outfits, alterations and fashion training.",
+  "/gallery": "Browse completed bespoke outfits, traditional fashion, corporate wear, wedding creations and behind-the-scenes work.",
   "/collections": "Explore bespoke menswear, women's fashion, bridal and occasion wear, African heritage and corporate tailoring.",
   "/collections/men": "Explore bespoke menswear and made-to-measure clothing from MR FOP FASHIONS in Ijebu Ode, Nigeria.",
   "/collections/women": "Discover women's bespoke fashion, elegant outfits and occasion wear tailored around your style.",
@@ -110,14 +114,16 @@ export default function App() {
   const dialogRef = useRef(null);
   const returnFocusRef = useRef(null);
   useEffect(() => {
-    const basePath = "/mrfob";
+    const basePath = getBasePath();
     const routeFromFallback = new URLSearchParams(window.location.search).get("__route");
-    const rawPath = routeFromFallback || (window.location.pathname.startsWith(basePath) ? (window.location.pathname.slice(basePath.length) || "/") : (window.location.pathname || "/"));
+    const rawPath = routeFromFallback || (basePath && window.location.pathname.startsWith(basePath) ? (window.location.pathname.slice(basePath.length) || "/") : (window.location.pathname || "/"));
     const path = rawPath.length > 1 && rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
-    if (routeFromFallback) window.history.replaceState({}, "", basePath + (path.startsWith("/") ? path : "/" + path));
+    if (routeFromFallback) window.history.replaceState({}, "", withBase(path.startsWith("/") ? path : "/" + path));
     const publicRoutes = {
       "/": ["home", "MR FOP FASHIONS | Premium Bespoke Fashion"],
       "/about": ["about", "About MR FOP FASHIONS"],
+      "/services": ["services", "Our Services | MR FOP FASHIONS"],
+      "/gallery": ["gallery", "Fashion Gallery | MR FOP FASHIONS"],
       "/collections": ["collections", "Fashion Collections | MR FOP FASHIONS"],
       "/collections/men": ["collection-men", "Men's Fashion | MR FOP FASHIONS"],
       "/collections/women": ["collection-women", "Women's Fashion | MR FOP FASHIONS"],
@@ -266,22 +272,29 @@ export default function App() {
   const close = () => setMenu(false);
   const closePortal = () => {
     setPortalOpen(false);
-    if (window.location.pathname.startsWith("/mrfob/") && window.location.pathname !== "/mrfob/") {
-      window.history.replaceState({}, "", "/mrfob/");
+    const homeHref = withBase("/");
+    if (window.location.pathname !== homeHref) {
+      window.history.replaceState({}, "", homeHref);
       document.title = "MR FOP FASHIONS | Premium Bespoke Fashion";
     }
   };
-  if (standalonePage) return <PublicRoutePage path={standalonePage} collections={collections} companyProfile={companyProfile} publicFaqs={publicFaqs}/>;
-  if (notFound) return <main style={{minHeight:"100svh",display:"grid",placeItems:"center",padding:"32px",background:"#f7f3ec",color:"#1e1b19",textAlign:"center"}}><div style={{maxWidth:"560px"}}><p style={{letterSpacing:"3px",fontSize:"11px",fontWeight:700}}>MR FOP FASHIONS</p><p style={{fontSize:"clamp(72px,15vw,130px)",lineHeight:1,margin:"12px 0",fontFamily:"Georgia,serif"}}>404</p><h1 style={{fontFamily:"Georgia,serif",fontSize:"clamp(28px,5vw,42px)",fontWeight:500}}>This page could not be found.</h1><p style={{lineHeight:1.8,color:"#76636a"}}>The address may be incorrect, or the page may have moved. You can return to the homepage and continue exploring our services.</p><a href="/mrfob/" style={{display:"inline-block",marginTop:"18px",padding:"14px 24px",background:"#35302c",color:"#ffffff",textDecoration:"none",letterSpacing:"1px",fontSize:"12px"}}>RETURN TO HOMEPAGE</a></div></main>;
+  const openPortalCheckout = () => {
+    setStandalonePage("");
+    setInitialPortalMode("login");
+    setInitialPortalSection("customer-new-order");
+    setPortalOpen(true);
+  };
+  if (standalonePage) return <PublicRoutePage path={standalonePage} collections={collections} companyProfile={companyProfile} publicFaqs={publicFaqs} businessConfig={businessConfig} onOpenPortalCheckout={openPortalCheckout}/>;
+  if (notFound) return <main style={{minHeight:"100svh",display:"grid",placeItems:"center",padding:"32px",background:"#f7f3ec",color:"#1e1b19",textAlign:"center"}}><div style={{maxWidth:"560px"}}><p style={{letterSpacing:"3px",fontSize:"11px",fontWeight:700}}>MR FOP FASHIONS</p><p style={{fontSize:"clamp(72px,15vw,130px)",lineHeight:1,margin:"12px 0",fontFamily:"Georgia,serif"}}>404</p><h1 style={{fontFamily:"Georgia,serif",fontSize:"clamp(28px,5vw,42px)",fontWeight:500}}>This page could not be found.</h1><p style={{lineHeight:1.8,color:"#76636a"}}>The address may be incorrect, or the page may have moved. You can return to the homepage and continue exploring our services.</p><a href={withBase("/")} style={{display:"inline-block",marginTop:"18px",padding:"14px 24px",background:"#35302c",color:"#ffffff",textDecoration:"none",letterSpacing:"1px",fontSize:"12px"}}>RETURN TO HOMEPAGE</a></div></main>;
 
   return <div className="site-shell">
     {(window.location.pathname === import.meta.env.BASE_URL || window.location.pathname === import.meta.env.BASE_URL.replace(/\/$/, "")) && <WelcomeExperience/>}
     <div className="announcement"><span>CRAFTED WITH PURPOSE SINCE 2010</span><span>IJEBU ODE, OGUN STATE · NIGERIA</span></div>
     <header className="header">
-      <a className="brand" href="#home" aria-label="MR FOP FASHIONS home"><img className="brand-image" src="/mrfob/mr-fop-website-logo.webp" alt="MR FOP FASHIONS COMPANY" /></a>
+      <a className="brand" href="#home" aria-label="MR FOP FASHIONS home"><img className="brand-image" src={withBase("/mr-fop-website-logo.webp")} alt="MR FOP FASHIONS COMPANY" /></a>
       <button className="mobile-menu" type="button" onClick={() => setMenu(!menu)} aria-label={menu ? "Close navigation" : "Open navigation"} aria-expanded={menu} aria-controls="primary-navigation">{menu ? <X/> : <Menu/>}</button>
       <nav id="primary-navigation" className={menu ? "nav nav-open" : "nav"}>
-        <a href="#collections" onClick={close}>Collections</a><a href="/mrfob/catalogue" onClick={close}>Catalogue</a><a href="#fabric-gallery" onClick={close}>Fabrics</a><a href="#style-recommendations" onClick={close}>Style finder</a><a href="#services" onClick={close}>What We Do</a><a href="#why-us" onClick={close}>Why MR FOP</a><a href="#how-to-order" onClick={close}>How to Order</a>
+        <a href="#collections" onClick={close}>Collections</a><a href={withBase("/catalogue")} onClick={close}>Catalogue</a><a href="#fabric-gallery" onClick={close}>Fabrics</a><a href="#style-recommendations" onClick={close}>Style finder</a><a href="#services" onClick={close}>What We Do</a><a href="#why-us" onClick={close}>Why MR FOP</a><a href="#how-to-order" onClick={close}>How to Order</a>
         <a href="#institute" onClick={close}>Fashion Institute</a><a href="#about" onClick={close}>About</a><a href="#story" onClick={close}>Our Story</a>
         <a href="#contact" onClick={close}>Contact</a>
         <button className="account-cta" onClick={() => {setPortalOpen(true);close();}}><UserRound size={15}/> My Account</button>
@@ -308,11 +321,14 @@ export default function App() {
         </div>
       </section>
       <section className="about-company section-pad" id="about">
-        <div className="about-company-heading"><p className="eyebrow"><i/> OUR COMPANY · RC 1089546</p><h2>Built on service.<br/><em>Driven by excellence.</em></h2><p>Established in 2010, {companyName} brings clothing design, industrial tailoring and professional fashion training together under one company.</p></div>
+        <div className="about-company-heading"><p className="eyebrow"><i/> OUR COMPANY · RC 1089546</p><h2>Built on service.<br/><em>Driven by excellence.</em></h2><p>{companyProfile.companyHistory || `Established in 2010, ${companyName} brings clothing design, industrial tailoring and professional fashion training together under one company.`}</p></div>
         <div className="about-company-details">
           <article><span>OUR MISSION</span><p>{companyMission}</p></article>
           <article><span>OUR VISION</span><p>{companyVision}</p></article>
           <article><span>WHAT WE DO</span><p>{companyScope}</p></article>
+          <article><span>CORE VALUES & PHILOSOPHY</span><p>{companyProfile.coreValues || "Craftsmanship, Integrity, Personal Fit & Customer Happiness."} {companyProfile.brandPhilosophy || ""}</p></article>
+          <article><span>EXPERTISE & TRAINING</span><p>{companyProfile.fashionExpertise || "Bespoke menswear, women's elegance, bridal couture, Nigerian heritage attire, and corporate production."} {companyProfile.trainingOverview || ""}</p></article>
+          {companyProfile.leadershipInfo && <article><span>LEADERSHIP & HERITAGE</span><p>{companyProfile.leadershipInfo}</p></article>}
         </div>
       </section>
       <section className="collections section-pad" id="collections">
@@ -336,8 +352,15 @@ export default function App() {
       <FabricCatalogue />
       <section className="quote-band"><div className="quote-mark">“</div><p>Our mission is simple: to make every customer feel <em>brand new and happy</em> through excellence and professional service.</p><span>THE MR FOP PROMISE</span></section>
       <section className="services section-pad" id="services">
-        <div className="section-heading"><div><p className="eyebrow"><i/> OUR EXPERTISE</p><h2>Craft. Create. <em>Become.</em></h2></div><p>One fashion house. Three ways to bring your vision to life.</p></div>
-        <div className="service-grid">{services.map(({icon: Icon, title, copy}, i) => <article className="service-card" key={title}><span className="service-number">0{i+1}</span><div className="service-icon"><Icon size={25}/></div><h3>{title}</h3><p>{copy}</p><a href={i === 2 ? "#institute" : companyWa} target={i === 2 ? undefined : "_blank"} rel="noreferrer" className="service-link">Discover more <ArrowUpRight size={16}/></a></article>)}</div>
+        <div className="section-heading"><div><p className="eyebrow"><i/> OUR EXPERTISE</p><h2>Craft. Create. <em>Become.</em></h2></div><p>Bespoke craftsmanship, ready-to-wear, group production and practical fashion education.</p></div>
+        <div className="service-grid">{(businessConfig.serviceOfferings?.length ? businessConfig.serviceOfferings : services.map((s, idx) => ({ id: String(idx), title: s.title, description: s.copy, ctaLabel: "Discover more", target: idx === 2 ? "#institute" : "" }))).map((item, i) => {
+          const icons = [Scissors, Sparkles, Ruler, ShieldCheck, Heart, GraduationCap];
+          const Icon = icons[i % icons.length];
+          const rawTarget = String(item.target || "").trim();
+          const href = rawTarget ? (rawTarget.startsWith("/") ? withBase(rawTarget) : rawTarget) : companyWa;
+          const external = !rawTarget || rawTarget.startsWith("http");
+          return <article className="service-card" key={item.id || item.title}><span className="service-number">{String(i + 1).padStart(2, "0")}</span><div className="service-icon"><Icon size={25}/></div><h3>{item.title}</h3><p>{item.description}</p><a href={href} target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined} className="service-link">{item.ctaLabel || "Discover more"} <ArrowUpRight size={16}/></a></article>;
+        })}</div>
       </section>
       <section className="why-us section-pad" id="why-us">
         <div className="section-heading"><div><p className="eyebrow"><i/> THE DIFFERENCE IS IN THE DETAIL</p><h2>Why choose <em>MR FOP?</em></h2></div><p>A fashion partner for personal style, coordinated production and professional learning.</p></div>
@@ -352,7 +375,7 @@ export default function App() {
         <div className="why-us-action"><p>Have a garment, group order or training goal in mind?</p><a className="button button-gold" href={companyWa} target="_blank" rel="noreferrer">Talk to our team <ArrowUpRight size={17}/></a></div>
       </section>
       <section className="institute" id="institute"><div className="institute-photo"><img src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1200&q=85" alt="Fashion design and creative training" loading="lazy"/></div>
-        <div className="institute-content"><img className="institute-brand-logo" src="/mrfob/mr-fop-fashion-institute-logo.webp" alt="MR FOP Fashion Institute" /><p className="eyebrow light"><i/> LEARN A SKILL. BUILD A FUTURE.</p><h2>Turn your passion<br/>into <em>your profession.</em></h2>
+        <div className="institute-content"><img className="institute-brand-logo" src={withBase("/mr-fop-fashion-institute-logo.webp")} alt="MR FOP Fashion Institute" /><p className="eyebrow light"><i/> LEARN A SKILL. BUILD A FUTURE.</p><h2>Turn your passion<br/>into <em>your profession.</em></h2>
           <p>Our Fashion Institute is the learning arm of MR FOP FASHIONS. Whether you are starting from the beginning or developing your craft, take the next step with practical fashion training.</p>
           <div className="training-points" id="courses"><span><CheckCircle2/> Online learning pathway</span><span><CheckCircle2/> Onsite practical training</span><span><CheckCircle2/> Guided professional development</span></div>
           <div className="institute-actions" id="admissions"><a href={companyWa} target="_blank" rel="noreferrer" className="button button-gold">Ask about training <ArrowUpRight size={17}/></a><button type="button" className="button institute-account-button" onClick={() => setPortalOpen(true)}><UserRound size={16}/> Open learner account</button></div>
@@ -422,6 +445,7 @@ export default function App() {
       </section>
       <section className="contact section-pad" id="contact"><div><p className="eyebrow light"><i/> YOUR NEXT LOOK STARTS HERE</p><h2>Let's create<br/><em>something remarkable.</em></h2></div>
         <div className="contact-side"><p>Tell us what you have in mind. Our team will be happy to guide you through styles, measurements, appointments and training enquiries.</p><a className="button button-gold" href={companyWa} target="_blank" rel="noreferrer">Start a conversation <ArrowUpRight size={17}/></a><a className="contact-detail" href={"tel:" + companyPhone.replace(/[^+0-9]/g,"")}><Phone size={15}/> {companyPhone}</a><a className="contact-detail" href={"mailto:" + companyEmail}><MessageCircle size={15}/> {companyEmail}</a><div className="contact-detail contact-address"><span>VISIT US</span><p>{companyAddress}</p></div><div className="contact-detail contact-address"><span>OPENING HOURS</span><p>{companyHours}</p></div></div>
+        <div className="contact-enquiry-wrap"><ContactEnquiryForm whatsappLink={whatsappLink} /></div>
       </section>
     </main>
     <section className="location section-pad" id="location">
@@ -433,7 +457,7 @@ export default function App() {
     </section>
     <CertificateVerification />
     <NewsletterSignup />
-    <footer className="footer"><div className="footer-main"><a className="brand brand-footer" href="#home" aria-label="MR FOP FASHIONS home"><img className="brand-image brand-image-footer" src="/mrfob/mr-fop-website-logo.webp" alt="MR FOP FASHIONS COMPANY" /></a><p>Distinctive fashion and professional training.<br/>Making you feel brand new since 2010.</p><a className="footer-wa" href={companyWa} target="_blank" rel="noreferrer"><MessageCircle/> WhatsApp</a></div>
+    <footer className="footer"><div className="footer-main"><a className="brand brand-footer" href="#home" aria-label="MR FOP FASHIONS home"><img className="brand-image brand-image-footer" src={withBase("/mr-fop-website-logo.webp")} alt="MR FOP FASHIONS COMPANY" /></a><p>Distinctive fashion and professional training.<br/>Making you feel brand new since 2010.</p><a className="footer-wa" href={companyWa} target="_blank" rel="noreferrer"><MessageCircle/> WhatsApp</a></div>
       <div className="footer-bottom"><span>© {new Date().getFullYear()} MR FOP FASHIONS COMPANY NIGERIA LIMITED</span><span>RC 1089546 · IJEBU ODE, OGUN STATE</span><div className="footer-legal"><button onClick={() => setPolicyOpen("privacy")}>Privacy notice</button><button onClick={() => setPolicyOpen("terms")}>Terms of service</button><a href="#home">BACK TO TOP ↑</a></div></div>
     </footer>
     <button className="music-toggle" type="button" onClick={() => setMusicNotice(true)} aria-haspopup="dialog" aria-expanded={musicNotice}> <Play size={14}/> ENABLE MUSIC</button>

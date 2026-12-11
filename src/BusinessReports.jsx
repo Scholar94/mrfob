@@ -3,17 +3,19 @@ import { collection, getDocs, limit, orderBy, query } from "firebase/firestore";
 import { db } from "./firebase.js";
 import BarChart from "./BarChart.jsx";
 import { PRESETS, REPORTS, dashboardKpis, naira, presetRange, reportToCsv } from "./reports.js";
+import useBusinessConfig from "./useBusinessConfig.js";
 
 // name -> [collection, orderBy field, cap]. Capped, newest-first reads keep Firestore usage predictable on the free tier.
 export const DATASETS = {
   orders: ["orders", "createdAt", 1000], sales: ["sales", "createdAt", 1000], expenses: ["expenses", "createdAt", 1000], payments: ["payments", "createdAt", 1000],
   refunds: ["refunds", "createdAt", 500], reviews: ["reviews", "createdAt", 500], customers: ["users", "createdAt", 1000], appointments: ["appointments", "createdAt", 800],
   materials: ["materials", "name", 500], movements: ["materialMovements", "createdAt", 1000], inspections: ["qualityInspections", "createdAt", 500], deliveries: ["deliveries", "updatedAt", 500],
+  productionTasks: ["productionTasks", "updatedAt", 800],
   enrollments: ["instituteEnrollments", "createdAt", 1000], attendance: ["instituteAttendance", "date", 1500], submissions: ["instituteSubmissions", "createdAt", 800],
   assessmentSubmissions: ["instituteAssessmentSubmissions", "createdAt", 800], auditLogs: ["auditLogs", "createdAt", 500]
 };
 const escapeHtml = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
-export const formatCell = (v, type) => (type === "money" ? "₦" + naira(v) : type === "number" ? Number(v).toLocaleString("en-NG") : v ?? "");
+export const formatCell = (v, type, symbol = "₦") => (type === "money" ? symbol + naira(v) : type === "number" ? Number(v).toLocaleString("en-NG") : v ?? "");
 
 export function reportToHtml(report) {
   const tables = report.tables.map(t => `<h3>${escapeHtml(t.title)}</h3><table><thead><tr>${t.columns.map(c => `<th>${escapeHtml(c.label)}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r => `<tr>${t.columns.map(c => `<td>${escapeHtml(formatCell(r[c.key], c.type))}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${t.columns.length}">No data for this period.</td></tr>`}</tbody></table>`).join("");
@@ -31,6 +33,8 @@ function printHtml(html) {
 }
 
 export default function BusinessReports({ user }) {
+  const businessConfig = useBusinessConfig();
+  const sym = businessConfig?.businessRules?.currencySymbol || "₦";
   const [data, setData] = useState(null);
   const [status, setStatus] = useState({ denied: [], truncated: [], failed: [] });
   const [loading, setLoading] = useState(false);
@@ -42,6 +46,7 @@ export default function BusinessReports({ user }) {
   const range = useMemo(() => presetRange(preset, Date.now(), customFrom, customTo), [preset, customFrom, customTo]);
 
   async function load() {
+    if (!db || !user?.uid) { setLoading(false); return; }
     setLoading(true);
     const out = {}, denied = [], truncated = [], failed = [];
     await Promise.all(Object.entries(DATASETS).map(async ([key, [name, field, cap]]) => {
@@ -83,7 +88,7 @@ export default function BusinessReports({ user }) {
         <div className="finance-expense-heading"><h4>{report.title}</h4><div><button type="button" onClick={() => download(`mrfop-${tab}-report-${stamp}.csv`, reportToCsv(report), "text/csv;charset=utf-8")}>Export CSV</button> <button type="button" onClick={() => printHtml(reportToHtml(report))}>Print / Save as PDF</button></div></div>
         <div className="finance-report-grid">{report.summary.map(s => <article key={s.label}><span>{s.label}</span><strong>{s.value}</strong></article>)}</div>
         {report.tables.map(t => <div className="report-table-wrap" key={t.title}><h5>{t.title}</h5>{t.chart && <BarChart title={t.title} rows={t.rows} chart={t.chart} />}<div className="report-scroll"><table className="workload-table"><thead><tr>{t.columns.map(c => <th key={c.key}>{c.label}</th>)}</tr></thead>
-          <tbody>{t.rows.length ? t.rows.map((r, i) => <tr key={i}>{t.columns.map(c => <td key={c.key}>{formatCell(r[c.key], c.type)}</td>)}</tr>) : <tr><td colSpan={t.columns.length}>No data for this period.</td></tr>}</tbody></table></div></div>)}
+          <tbody>{t.rows.length ? t.rows.map((r, i) => <tr key={i}>{t.columns.map(c => <td key={c.key}>{formatCell(r[c.key], c.type, sym)}</td>)}</tr>) : <tr><td colSpan={t.columns.length}>No data for this period.</td></tr>}</tbody></table></div></div>)}
         {report.notes.map(n => <p className="portal-hint" key={n}>{n}</p>)}</div>}
   </section>;
 }

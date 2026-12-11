@@ -71,7 +71,7 @@ export default function NewsletterSignup() {
   }
 
   async function changeSubscriptionStatus(item) {
-    if (!claims.superAdmin || !item?.id) return;
+    if (!claims.superAdmin || !item?.id || !db) return;
     const nextStatus = item.status === "unsubscribed" ? "subscribed" : "unsubscribed";
     try {
       await updateDoc(doc(db, "newsletterSubscribers", item.id), {

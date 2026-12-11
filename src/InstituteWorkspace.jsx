@@ -4,6 +4,7 @@ import { db } from "./firebase.js";
 import { recordAuditEvent } from "./auditLog.js";
 import { useAuth } from "./AuthProvider.jsx";
 import { uploadFileToGoogleDrive, shareDriveFileWithEmail, revokeDriveFileAccessForEmail } from "./googleDrive.js";
+import { withBase } from "./baseUrl.js";
 
 const COURSE_TYPES = ["Basic Fashion Designing","Professional Fashion Designing","Advanced Fashion Designing","Pattern Drafting","Garment Construction","Industrial Tailoring","Bridal Wear Design","Men's Fashion Design","Women's Fashion Design","Fashion Business Management","Fashion Entrepreneurship","Traditional Nigerian Fashion","Fashion Finishing and Decoration"];
 const blankCourse = { title: "", category: "Professional Fashion Designing", description: "", mode: "Online and onsite", duration: "", fee: "", active: true };
@@ -67,7 +68,7 @@ export default function InstituteWorkspace() {
   const [notice, setNotice] = useState("");
 
   async function load() {
-    if (!user) return;
+    if (!user || !db) return;
     setError("");
     try {
       const [courseSnap, windowSnap, ownSnap] = await Promise.all([
@@ -1029,7 +1030,7 @@ export default function InstituteWorkspace() {
 
   if (!user) return null;
   return <section className="institute-workspace">
-    <div className="customer-management-heading institute-workspace-heading"><div><img className="institute-workspace-logo" src="/mrfob/mr-fop-fashion-institute-logo.webp" alt="MR FOP Fashion Institute" /><h3>MR FOP Fashion Institute</h3><p>Courses, training intakes and admission applications</p></div><button type="button" onClick={load}>Refresh institute</button></div>
+    <div className="customer-management-heading institute-workspace-heading"><div><img className="institute-workspace-logo" src={withBase("/mr-fop-fashion-institute-logo.webp")} alt="MR FOP Fashion Institute" /><h3>MR FOP Fashion Institute</h3><p>Courses, training intakes and admission applications</p></div><button type="button" onClick={load}>Refresh institute</button></div>
     {isAdmin && <div className="dashboard-grid institute-dashboard-summary" aria-label="Institute administration overview">
       <article className="dashboard-tile"><strong>{courses.length}</strong><span>Course records</span><small>Course catalogue</small></article>
       <article className="dashboard-tile"><strong>{windows.filter(w=>w.status==="open").length}</strong><span>Open training windows</span><small>Admissions</small></article>

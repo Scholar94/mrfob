@@ -21,10 +21,11 @@ export default function useBusinessConfig() {
     const listener = next => { if (alive) setConfig(next); };
     subscribers.add(listener);
     if (cached) setConfig(cached);
-    else getDoc(doc(db, "publicSettings", "businessConfig")).then(snap => {
+    else if (db) getDoc(doc(db, "publicSettings", "businessConfig")).then(snap => {
       const next = normalizeConfig(snap.exists() ? snap.data() : null);
       if (!cached) setCachedBusinessConfig(next);
     }).catch(() => { if (alive && !cached) setConfig(normalizeConfig(null)); });
+    else if (alive) setConfig(normalizeConfig(null));
     return () => { alive = false; subscribers.delete(listener); };
   }, []);
   return config;

@@ -3,7 +3,11 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
-  base: "/mrfob/",
+  base: process.env.VITE_BASE_PATH || (process.env.GITHUB_ACTIONS ? "/mrfob/" : "/"),
+  server: {
+    hmr: process.env.DISABLE_HMR !== "true",
+    watch: process.env.DISABLE_HMR === "true" ? null : {},
+  },
   build: {
     outDir: "dist",
     sourcemap: false,

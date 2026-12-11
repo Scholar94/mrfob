@@ -1237,3 +1237,84 @@ button:disabled{cursor:not-allowed}
 .public-catalogue .public-product-actions button{flex:1 1 110px;border:1px solid #f26a21;background:#171413;color:#fff;padding:10px 8px;font-size:11px;font-weight:700;cursor:pointer}.public-catalogue .public-product-actions button:hover{background:#f26a21;color:#171413}
 .public-catalogue .staff-empty button,.public-catalogue .staff-empty a{border:1px solid #f26a21;background:#171413;color:#fff;padding:9px 12px;font-size:11px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;margin-right:8px}
 .product-badge.archived{background:#8a8582;color:#fff}
+
+/* Upgraded brand portal logo, cart drawer, CRM, enquiry form, gallery filter tabs, and POS/settings extras */
+.portal-brand-logo{width:34px;height:34px;object-fit:contain;border-radius:6px;background:#fff;padding:2px;flex:0 0 auto}
+.public-catalogue-header{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+.cart-trigger-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid #f26a21;background:#171413;color:#fff;padding:11px 16px;font-size:12px;font-weight:700;border-radius:8px;cursor:pointer}
+.cart-trigger-btn:hover{background:#f26a21;color:#171413}
+
+.cart-drawer-backdrop{position:fixed;inset:0;z-index:1500;background:rgba(14,12,11,.72);display:flex;justify-content:flex-end}
+.cart-drawer{width:min(440px,100vw);height:100%;background:#f8f4ee;color:#171413;display:flex;flex-direction:column;border-left:3px solid #f26a21;box-shadow:-16px 0 48px rgba(0,0,0,.35)}
+.cart-drawer-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px;background:#171413;color:#fff}
+.cart-drawer-header h3{margin:0;display:flex;align-items:center;gap:8px;font-size:17px;color:#fff}
+.cart-drawer-header p{margin:4px 0 0;font-size:12px;color:#d6d1cc}
+.cart-close-btn{width:34px;height:34px;border:1px solid rgba(255,255,255,.28);border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
+.cart-close-btn:hover{background:#f26a21;border-color:#f26a21;color:#171413}
+.cart-drawer-body{flex:1;overflow-y:auto;padding:16px 20px}
+.cart-item-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.cart-item-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#fff;border:1px solid #d9d4cf;border-radius:10px}
+.cart-item-info{display:grid;gap:3px;min-width:0}
+.cart-item-info strong{font-size:14px;color:#171413}
+.cart-item-info span{font-size:12px;color:#5f5a56}
+.cart-item-info b{font-size:13px;color:#a55727}
+.cart-item-controls{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}
+.cart-item-controls button{width:30px;height:30px;border:1px solid #d0ccc8;border-radius:6px;background:#fff;color:#171413;display:grid;place-items:center;cursor:pointer}
+.cart-item-controls button:hover{border-color:#f26a21;background:#fff5ee}
+.cart-item-controls .cart-remove-btn{border-color:#e4c4c0;color:#9b3025}
+.cart-item-controls span{min-width:20px;text-align:center;font-weight:700;font-size:13px}
+.cart-drawer-footer{padding:16px 20px;border-top:1px solid #d9d4cf;background:#fff;display:grid;gap:10px}
+.cart-subtotal{display:flex;justify-content:space-between;align-items:center;font-size:15px}
+.cart-actions{display:grid;gap:8px}
+.cart-actions .portal-submit,.cart-actions a{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none}
+.cart-clear-btn{border:1px solid #d0ccc8;background:#f8f4ee;color:#5f5a56;padding:9px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer}
+
+.contact-enquiry-card{background:#fff;border:1px solid #d0ccc8;border-top:4px solid #f26a21;border-radius:12px;padding:22px;margin-top:20px}
+.contact-enquiry-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.contact-enquiry-tabs button{border:1px solid #d0ccc8;background:#f8f4ee;color:#171413;padding:9px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer}
+.contact-enquiry-tabs button.active{background:#171413;color:#fff;border-color:#f26a21}
+.contact-enquiry-card h3{margin:0 0 6px;font-size:20px;color:#171413}
+.contact-enquiry-lede{margin:0 0 14px;font-size:13px;color:#5a5551;line-height:1.6}
+.contact-enquiry-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.contact-enquiry-form label{display:grid;gap:5px;font-size:12px;font-weight:700;color:#2b2724}
+.contact-enquiry-form input,.contact-enquiry-form textarea{padding:10px 12px;border:1px solid #d0ccc8;border-radius:8px;font:inherit;font-weight:400;background:#fff;color:#171413}
+.contact-enquiry-wide{grid-column:1 / -1}
+.contact-enquiry-actions{grid-column:1 / -1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px}
+.contact-enquiry-wa{display:inline-flex;align-items:center;gap:7px;padding:10px 15px;border:1px solid #171413;border-radius:8px;color:#171413;font-size:12px;font-weight:700;text-decoration:none}
+.contact-enquiry-wa:hover{background:#171413;color:#fff}
+@media(max-width:680px){.contact-enquiry-form{grid-template-columns:1fr}}
+
+.gallery-filter-bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px}
+.gallery-filter-bar button{border:1px solid #d0ccc8;background:#fff;color:#171413;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer}
+.gallery-filter-bar button.active{background:#171413;color:#fff;border-color:#f26a21}
+
+.crm-summary-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}
+.crm-summary-strip span{display:grid;gap:3px;padding:11px 13px;background:#fff;border:1px solid #d0ccc8;border-left:3px solid #f26a21;border-radius:8px;font-size:12px;color:#5a5551}
+.crm-summary-strip strong{font-size:18px;color:#171413}
+.crm-toolbar{display:grid;grid-template-columns:1fr auto;gap:10px;margin:12px 0}
+.crm-toolbar input,.crm-toolbar select{padding:10px 12px;border:1px solid #d0ccc8;border-radius:8px;font:inherit}
+.crm-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:16px;align-items:start}
+.crm-customer-list{display:grid;gap:10px}
+.crm-customer-card{background:#fff;border:1px solid #d0ccc8;border-radius:10px;padding:13px;display:grid;gap:6px}
+.crm-customer-card.selected{border-color:#f26a21;box-shadow:0 0 0 2px rgba(242,106,33,.2)}
+.crm-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.crm-segment-tag{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:6px;background:#171413;color:#fff;font-size:10px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+.crm-customer-card p{margin:0;font-size:12px;color:#5a5551}
+.crm-customer-card small{font-size:12px;color:#38322e}
+.crm-card-links a{font-size:12px;font-weight:700;color:#a55727;text-decoration:underline}
+.crm-detail-column{display:grid;gap:14px}
+.crm-followup-list{display:grid;gap:8px;margin-top:6px}
+@media(max-width:860px){.crm-grid{grid-template-columns:1fr}.crm-toolbar{grid-template-columns:1fr}}
+
+.settings-two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.settings-service-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;border:1px solid #d8d3cd;border-radius:8px;background:#fff;margin-bottom:8px}
+@media(max-width:740px){.settings-two-col,.settings-service-row{grid-template-columns:1fr}}
+
+.staff-card-row{display:grid;gap:8px}
+.staff-card-identity{display:flex;align-items:center;gap:11px}
+.staff-avatar,.staff-avatar-fallback{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid #f26a21}
+.staff-avatar-fallback{display:grid;place-items:center;background:#171413;color:#fff;font-weight:700;font-size:16px}
+.staff-avatar-preview img,.delivery-proof-preview img{max-width:140px;max-height:140px;object-fit:cover;border-radius:8px;border:1px solid #d0ccc8;margin-top:4px;display:block}
+
+.quote-extra-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:8px 0}
+.pos-return-box{margin-top:16px;padding:14px;border:1px solid #d0ccc8;border-left:4px solid #f26a21;border-radius:10px;background:#fffaf4}

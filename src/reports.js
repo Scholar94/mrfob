@@ -143,6 +143,16 @@ export function productionReport(data, range, nowMs = Date.now()) {
   const inspections = (data.inspections || []).filter(i => inRange(i.createdAt, range));
   const results = count(inspections, i => i.result);
   const byStage = count(orders.filter(o => o.status !== "delivered"), o => o.status || "received");
+  const taskHistoryRows = (data.productionTasks || [])
+    .filter(t => inRange(t.updatedAt || t.createdAt, range) || !t.createdAt)
+    .slice(0, 100)
+    .map(t => ({
+      order: t.orderNumber || t.orderId || "",
+      step: t.step || (t.stage ? stageLabel(t.stage) : (t.title || "Task")),
+      tailor: t.assigneeName || t.assignedToName || "Unassigned",
+      status: t.status || "todo",
+      due: t.dueDate || ""
+    }));
   return {
     title: "Production report", range: range.label,
     summary: [
@@ -155,7 +165,8 @@ export function productionReport(data, range, nowMs = Date.now()) {
       { title: "Active orders by stage", chart: { x: "stage", series: [{ key: "orders", name: "Orders", type: "number" }] }, columns: [col("stage", "Stage"), col("orders", "Orders", "number")], rows: [...byStage.entries()].map(([k, v]) => ({ stage: stageLabel(k), orders: v })).sort((a, b) => b.orders - a.orders) },
       { title: "Tailor workload (active orders)", columns: [col("tailor", "Tailor / designer"), col("active", "Active orders", "number"), col("overdue", "Overdue", "number")], rows: [...load.values()].sort((a, b) => b.active - a.active) },
       { title: "Overdue orders", columns: [col("order", "Order"), col("customer", "Customer"), col("due", "Due date"), col("stage", "Stage")], rows: overdue.sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate))).map(o => ({ order: o.orderNumber || o.id, customer: o.customerName || "", due: o.dueDate, stage: stageLabel(o.status) })) },
-      { title: "Quality inspection outcomes", columns: [col("result", "Result"), col("count", "Inspections", "number")], rows: ["approved", "requires_adjustment", "rejected"].map(r => ({ result: r.replace("_", " "), count: results.get(r) || 0 })) }
+      { title: "Quality inspection outcomes", columns: [col("result", "Result"), col("count", "Inspections", "number")], rows: ["approved", "requires_adjustment", "rejected"].map(r => ({ result: r.replace("_", " "), count: results.get(r) || 0 })) },
+      { title: "Production-step and task history", columns: [col("order", "Order"), col("step", "Production step / task"), col("tailor", "Assigned tailor"), col("status", "Status"), col("due", "Due date")], rows: taskHistoryRows }
     ],
     notes: ["Duration and delivery dates use delivery records. Orders delivered before delivery records existed are counted using their last-update date and excluded from the duration average."]
   };

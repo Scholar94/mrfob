@@ -23,6 +23,7 @@ export default function BackupStatus() {
   const [busy, setBusy] = useState(false);
 
   async function load() {
+    if (!db) { setLoading(false); return; }
     setLoading(true); setError("");
     try { const snap = await getDoc(doc(db, "systemBackups", "latest")); setStatus(snap.exists() ? snap.data() : null); }
     catch (err) { setError(err.message || "Could not read backup status."); }

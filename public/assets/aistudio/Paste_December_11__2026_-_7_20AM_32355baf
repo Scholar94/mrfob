@@ -1,0 +1,1781 @@
+MASTER PROJECT PROMPT
+
+MR FOP FASHIONS — COMPLETE INTERNATIONAL FASHION BUSINESS, TAILORING, E-COMMERCE AND VOCATIONAL TRAINING MANAGEMENT SYSTEM
+
+1. PROJECT IDENTITY
+
+Project name: MR FOP FASHIONS
+
+Project type: Full-stack fashion business management platform, e-commerce website, custom tailoring management system, customer relationship management system, production management system, inventory and POS system, financial management system and vocational training management platform.
+
+Official website: https://scholar94.github.io/mrfob/
+
+GitHub repository: https://github.com/Scholar94/mrfob
+
+Official WhatsApp number: 08055472913
+
+Brand colours:
+
+- Primary: Orange.
+- Secondary: Black.
+- Supporting: White.
+
+Brand positioning: Premium, elegant, contemporary, sophisticated, trustworthy and internationally competitive.
+
+2. OVERALL PROJECT OBJECTIVE
+
+Build a complete, secure, scalable, responsive and installable digital platform for MR FOP FASHIONS.
+
+The platform must manage the entire business lifecycle, from customer discovery and registration to clothing selection, measurements, quotations, payments, tailoring, production, quality control, delivery, customer feedback and after-sales support.
+
+It must also support the company's vocational training activities, including student registration, admissions, courses, learning materials, assignments, instructor management and student progress.
+
+The application must be suitable for:
+
+- Fashion designers and tailoring businesses.
+- Customers ordering custom-made clothing.
+- Ready-to-wear fashion sales.
+- Fashion production teams.
+- Sales representatives.
+- Tailors and production managers.
+- Business administrators.
+- Fashion training instructors.
+- Vocational students.
+- Management and company owners.
+
+The finished system must look and operate like a professionally developed international fashion enterprise platform, not an ordinary template website.
+
+IMPORTANT: Do not merely create a demonstration, prototype, static interface or collection of disconnected pages. Implement real, connected and functional workflows.
+
+---
+
+3. BRAND IDENTITY AND VISUAL DESIGN
+
+Use the original MR FOP FASHIONS brand assets supplied in the project.
+
+The three original logo files have distinct purposes:
+
+1. App logo: Use the first uploaded logo for the application identity and appropriate app branding.
+2. Main company logo: Use the second uploaded logo for the main website, company identity, business documents and official branding.
+3. Vocational training logo: Use the third uploaded logo for the institute and training-related sections.
+
+Preserve the original logos. Do not redesign, distort, recolour or replace them without authorisation.
+
+Visual design requirements
+
+Create a premium fashion-house appearance using:
+
+- Elegant typography.
+- Professional fashion photography.
+- Carefully balanced white space.
+- High-quality product presentation.
+- Beautiful clothing galleries.
+- Refined orange and black accents.
+- Clean navigation.
+- Consistent buttons and forms.
+- Attractive dashboards.
+- Professional icons.
+- Clear visual hierarchy.
+- Subtle animations and transitions.
+
+Avoid:
+
+- Overcrowded pages.
+- Excessive text.
+- Unnecessary animations.
+- Poorly aligned components.
+- Excessive orange backgrounds.
+- Cheap-looking templates.
+- Unprofessional stock graphics.
+- Broken images.
+- Inconsistent page layouts.
+
+The website must be fully responsive on:
+
+- Android phones.
+- iPhones.
+- Tablets.
+- Laptops.
+- Desktop computers.
+
+Support both mobile and desktop experiences without sacrificing functionality.
+
+---
+
+4. PUBLIC WEBSITE AND CUSTOMER EXPERIENCE
+
+Build a complete public-facing website containing the following pages.
+
+A. Homepage
+
+Include:
+
+- Professional hero section.
+- Main company logo.
+- Compelling fashion headline.
+- Short company introduction.
+- Featured fashion collections.
+- Featured products.
+- Custom tailoring promotion.
+- Company services.
+- Customer testimonials.
+- Latest designs.
+- Call-to-action buttons.
+- WhatsApp contact.
+- Appointment booking.
+- Contact information.
+- Professional footer.
+
+The homepage should communicate quality, creativity, craftsmanship and trust.
+
+B. About Us
+
+Include:
+
+- Company history.
+- Company profile.
+- Mission.
+- Vision.
+- Core values.
+- Brand philosophy.
+- Fashion expertise.
+- Company leadership information.
+- Training and development activities.
+
+Allow authorised administrators to update the content.
+
+C. Services
+
+Display the company's services, including:
+
+- Bespoke tailoring.
+- Custom clothing production.
+- Ready-to-wear fashion.
+- Corporate and institutional outfits.
+- Traditional and contemporary outfits.
+- Fashion consultation.
+- Clothing alterations and adjustments.
+- Fashion training and vocational development.
+
+Services must be editable from the administration dashboard.
+
+D. Fashion Gallery
+
+Create an attractive image gallery showing:
+
+- Completed outfits.
+- Traditional fashion.
+- Corporate fashion.
+- Casual wear.
+- Wedding outfits.
+- Special occasion clothing.
+- Ready-to-wear collections.
+- Behind-the-scenes production.
+- Fashion exhibitions.
+
+Allow authorised administrators to upload, edit, categorise and remove gallery items.
+
+E. Product Catalogue
+
+Create a functional catalogue with:
+
+- Product images.
+- Product names.
+- Product descriptions.
+- Categories.
+- Available sizes.
+- Available colours.
+- Fabric information.
+- Prices.
+- Availability status.
+- Product variations.
+- Featured product status.
+
+Include:
+
+- Search.
+- Category filtering.
+- Price filtering.
+- Sorting.
+- Product details.
+- Related products.
+- Add-to-cart functionality where applicable.
+
+F. Contact Page
+
+Include:
+
+- Business telephone.
+- WhatsApp.
+- Email address, once officially configured.
+- Business address, once officially supplied.
+- Contact form.
+- Business enquiry form.
+- Social media links.
+
+Provide clear contact and enquiry workflows.
+
+---
+
+5. CUSTOMER REGISTRATION AND ACCOUNT MANAGEMENT
+
+Create a secure customer registration and login system.
+
+Customers must be able to:
+
+- Register accounts.
+- Log in.
+- Verify email addresses.
+- Reset forgotten passwords.
+- Update permitted profile details.
+- Upload profile photographs.
+- View personal dashboards.
+- View previous orders.
+- View pending orders.
+- Track production progress.
+- View measurements.
+- Request appointments.
+- View quotations.
+- View payment records.
+- Download permitted receipts.
+- Submit feedback.
+- Submit complaints.
+- Contact customer support.
+
+Each customer must only access their own private information.
+
+Create a personalised customer dashboard showing:
+
+- Welcome information.
+- Active orders.
+- Order history.
+- Upcoming appointments.
+- Outstanding balances.
+- Recent payments.
+- Order progress.
+- Notifications.
+- Account information.
+
+---
+
+6. CUSTOM TAILORING AND CLOTHING ORDER MANAGEMENT
+
+This is one of the most important modules.
+
+Create a complete custom clothing order management system.
+
+Customers must be able to submit orders for customised outfits.
+
+Each order should contain:
+
+- Unique order reference.
+- Customer information.
+- Clothing category.
+- Outfit type.
+- Design description.
+- Reference photographs.
+- Preferred fabric.
+- Fabric colour.
+- Clothing size.
+- Custom measurements.
+- Special instructions.
+- Expected completion date.
+- Assigned designer or tailor.
+- Quotation.
+- Payment information.
+- Production status.
+- Delivery method.
+- Delivery address where applicable.
+
+Support different clothing categories, including traditional, corporate, casual, formal, wedding and other designs.
+
+Administrators must be able to create and manage additional categories.
+
+Order workflow
+
+Implement the following stages:
+
+1. Order submitted.
+2. Order received.
+3. Design consultation.
+4. Measurement confirmation.
+5. Quotation prepared.
+6. Customer approval.
+7. Deposit/payment confirmation.
+8. Fabric preparation.
+9. Cutting.
+10. Sewing.
+11. Fitting.
+12. Adjustments.
+13. Quality inspection.
+14. Final approval.
+15. Ready for collection or dispatch.
+16. Delivered.
+17. Completed.
+
+Allow authorised staff to update progress.
+
+Customers should receive appropriate notifications when their order status changes.
+
+Maintain a complete history of order status changes, including the responsible staff member and timestamp.
+
+Do not allow customers to manipulate internal production records.
+
+---
+
+7. CUSTOMER MEASUREMENT MANAGEMENT
+
+Build a comprehensive measurement recording system.
+
+Support individual customer measurement profiles.
+
+Include configurable measurement fields such as:
+
+- Neck.
+- Shoulder.
+- Chest/bust.
+- Waist.
+- Hip.
+- Sleeve length.
+- Armhole.
+- Upper arm.
+- Wrist.
+- Shirt length.
+- Trouser length.
+- Inseam.
+- Outseam.
+- Thigh.
+- Knee.
+- Ankle.
+- Skirt length.
+- Dress length.
+- Other custom measurements.
+
+The measurement form must be adaptable to different clothing types and customer requirements.
+
+Requirements:
+
+- Save multiple measurement profiles per customer.
+- Record measurement dates.
+- Record the person who took the measurements.
+- Include measurement notes.
+- Maintain previous measurements.
+- Allow authorised corrections.
+- Keep measurement revision history.
+- Link measurements to orders.
+- Prevent unauthorised access.
+- Allow customers to view permitted measurements.
+
+Provide printable measurement sheets.
+
+Do not overwrite previous measurements without retaining the historical record.
+
+AI-assisted photo measurement may be considered as a future advanced feature, but must not be presented as accurate or functional unless genuinely implemented and validated.
+
+---
+
+8. APPOINTMENT AND CONSULTATION MANAGEMENT
+
+Build a complete appointment booking system.
+
+Customers should be able to:
+
+- Request appointments.
+- Select appointment types.
+- Select available dates.
+- Select available time slots.
+- Describe their requirements.
+- Attach reference images.
+- Receive booking confirmation.
+- Reschedule permitted appointments.
+- Cancel appointments subject to business rules.
+
+Appointment categories may include:
+
+- Fashion consultation.
+- Measurement session.
+- Design discussion.
+- Fitting.
+- Final collection.
+- Corporate enquiries.
+
+Administrators must manage:
+
+- Appointment schedules.
+- Available time slots.
+- Staff assignments.
+- Confirmations.
+- Rescheduling.
+- Cancellations.
+- Completed appointments.
+
+Prevent double booking through proper availability validation.
+
+Provide calendar and list views.
+
+---
+
+9. QUOTATION AND INVOICING MANAGEMENT
+
+Develop a professional quotation and invoice system.
+
+Administrators should be able to:
+
+- Create quotations.
+- Add clothing items.
+- Add fabric costs.
+- Add labour charges.
+- Add additional services.
+- Apply approved discounts.
+- Calculate totals.
+- Set deposits.
+- Set payment deadlines.
+- Send quotations to customers.
+- Record customer approval or rejection.
+
+Generate professional documents containing:
+
+- MR FOP FASHIONS logo.
+- Business details.
+- Customer details.
+- Quotation or invoice number.
+- Item descriptions.
+- Quantities.
+- Unit prices.
+- Subtotals.
+- Discounts.
+- Total amount.
+- Deposit paid.
+- Outstanding balance.
+- Terms and conditions.
+- Date of issue.
+
+Support PDF generation and printing.
+
+Maintain quotation and invoice histories.
+
+---
+
+10. PAYMENT AND FINANCIAL MANAGEMENT
+
+Develop a reliable financial management module.
+
+Support:
+
+- Customer deposits.
+- Part payments.
+- Full payments.
+- Outstanding balances.
+- Refund records.
+- Payment confirmation.
+- Receipts.
+- Sales records.
+- Income tracking.
+- Expense tracking.
+- Financial reports.
+
+Payment methods should be configurable.
+
+Include cash, bank transfer and other payment methods authorised by the business.
+
+Do not falsely mark a payment as successful simply because a customer submitted a payment claim.
+
+Require authorised confirmation or verified payment-provider confirmation.
+
+Financial controls
+
+- Maintain immutable payment transaction references.
+- Record who confirmed each payment.
+- Record confirmation dates.
+- Prevent duplicate payment entries.
+- Calculate balances automatically.
+- Maintain financial audit logs.
+- Protect financial information.
+- Keep historical transactions.
+- Generate daily, weekly and monthly reports.
+
+Use integer values in the smallest currency unit where appropriate to prevent floating-point financial calculation errors.
+
+Use the Nigerian naira (₦) as the initial business currency, while designing the system to support additional currencies if legitimately required.
+
+Do not require a paid payment gateway to make the basic system functional.
+
+Any payment-provider integration must be optional, properly verified and transparently documented.
+
+---
+
+11. PRODUCTION AND WORKSHOP MANAGEMENT
+
+Build a complete production management system.
+
+Administrators and authorised production managers should be able to:
+
+- View incoming orders.
+- Assign orders to tailors.
+- Allocate production tasks.
+- Set deadlines.
+- Track production progress.
+- Record completed work.
+- Record fitting requirements.
+- Record alterations.
+- Upload production photographs.
+- Record quality inspection results.
+- Identify delayed orders.
+- Monitor workload.
+
+Create a production dashboard showing:
+
+- Orders awaiting production.
+- Orders currently being produced.
+- Orders awaiting fitting.
+- Orders awaiting quality inspection.
+- Orders ready for delivery.
+- Overdue orders.
+- Completed orders.
+
+Allow management to see production performance and staff workload.
+
+Include a production history for every order.
+
+---
+
+12. QUALITY CONTROL AND DELIVERY MANAGEMENT
+
+Create a quality inspection process.
+
+Inspection records should include:
+
+- Order reference.
+- Assigned inspector.
+- Inspection date.
+- Stitching quality.
+- Measurement accuracy.
+- Fabric quality.
+- Finishing.
+- Design accuracy.
+- Customer specifications.
+- Inspection result.
+- Defects identified.
+- Corrective actions.
+- Approval status.
+
+Support:
+
+- Approved.
+- Rejected.
+- Requires adjustment.
+
+Do not mark an order as completed before required quality-control stages are satisfied.
+
+Delivery management should include:
+
+- Collection or dispatch.
+- Customer confirmation.
+- Delivery address.
+- Dispatch date.
+- Collection date.
+- Delivery status.
+- Delivery notes.
+- Responsible staff member.
+
+Maintain proof of delivery where applicable.
+
+---
+
+13. INVENTORY AND FABRIC MANAGEMENT
+
+Develop a complete inventory management system.
+
+Track:
+
+- Fabrics.
+- Threads.
+- Buttons.
+- Zips.
+- Linings.
+- Accessories.
+- Packaging materials.
+- Other tailoring materials.
+
+Each inventory item should have:
+
+- Unique item reference.
+- Item name.
+- Category.
+- Description.
+- Quantity.
+- Unit of measurement.
+- Cost price.
+- Selling price where applicable.
+- Supplier.
+- Reorder level.
+- Storage location.
+- Date added.
+- Stock status.
+
+Features:
+
+- Stock additions.
+- Stock reductions.
+- Stock adjustments.
+- Stock transfer records where applicable.
+- Low-stock alerts.
+- Stock movement history.
+- Supplier records.
+- Inventory valuation.
+- Stock reports.
+
+Link material consumption to production orders where appropriate.
+
+Prevent unauthorised stock modifications.
+
+Maintain an audit trail for every stock movement.
+
+---
+
+14. POINT-OF-SALE (POS) SYSTEM
+
+Build a professional POS module for ready-to-wear and other applicable sales.
+
+Features:
+
+- Product selection.
+- Product search.
+- Barcode support where hardware is available.
+- Quantity selection.
+- Discounts with permission controls.
+- Tax configuration where applicable.
+- Automatic totals.
+- Payment recording.
+- Receipt generation.
+- Sales history.
+- Returns and refunds.
+- Cashier identification.
+- Shift management.
+
+Include:
+
+- Opening cash.
+- Cash sales.
+- Other payment methods.
+- Expected closing balance.
+- Actual closing balance.
+- Variance.
+- Shift closing report.
+- Daily Z-report.
+
+Use secure transaction processing, reliable stock updates and a complete audit trail.
+
+Do not allow staff to alter completed transactions without an authorised correction or reversal process.
+
+---
+
+15. PRODUCT AND FASHION CATALOGUE MANAGEMENT
+
+Provide an administrator-controlled product management module.
+
+Administrators should be able to:
+
+- Create products.
+- Edit product information.
+- Upload product images.
+- Add multiple product photographs.
+- Create categories.
+- Manage variations.
+- Set prices.
+- Update availability.
+- Mark featured products.
+- Archive products.
+- Publish and unpublish products.
+
+Support professional image presentation.
+
+Product images should be optimised for mobile devices while preserving quality.
+
+---
+
+16. CUSTOMER RELATIONSHIP MANAGEMENT (CRM)
+
+Build a customer management system.
+
+Record:
+
+- Customer names.
+- Contact information.
+- Customer category.
+- Order history.
+- Appointment history.
+- Customer preferences.
+- Permitted measurement profiles.
+- Enquiries.
+- Complaints.
+- Feedback.
+- Customer communication history.
+
+Support:
+
+- Customer segmentation.
+- Customer search.
+- Customer follow-up.
+- Repeat customer identification.
+- Loyalty programmes.
+- Referral programmes.
+
+Protect customer information and restrict access according to staff permissions.
+
+---
+
+17. REVIEWS, TESTIMONIALS AND CUSTOMER FEEDBACK
+
+Allow customers to submit feedback after appropriate completed services.
+
+Include:
+
+- Ratings.
+- Written reviews.
+- Service feedback.
+- Product feedback.
+- Suggestions.
+- Complaints.
+
+Administrators should be able to:
+
+- Review submissions.
+- Respond to complaints.
+- Approve testimonials for public display.
+- Remove inappropriate content.
+- Monitor customer satisfaction.
+
+Never automatically publish private customer complaints.
+
+---
+
+18. STAFF AND HUMAN RESOURCE MANAGEMENT
+
+Create a staff management module.
+
+Support staff registration and administration.
+
+Each staff member should have:
+
+- Staff ID.
+- Name.
+- Contact information.
+- Department.
+- Assigned role.
+- Employment status.
+- Profile photograph.
+- Account status.
+
+Support the following initial roles:
+
+1. Super Administrator.
+2. Manager.
+3. Sales Representative.
+4. Tailor.
+5. Institute Administrator.
+6. Instructor.
+7. Other configurable authorised staff roles.
+
+Role permissions
+
+Super Administrator
+
+- Complete platform administration.
+- User and role management.
+- System configuration.
+- Business-wide reports.
+- Security settings.
+- Financial oversight.
+- Staff permissions.
+
+Manager
+
+- Operational management.
+- Order supervision.
+- Staff assignments.
+- Inventory oversight.
+- Production monitoring.
+- Relevant business reports.
+
+Sales Representative
+
+- Customer enquiries.
+- Customer registration assistance.
+- Orders and quotations.
+- Appointment coordination.
+- Permitted payment records.
+
+Tailor
+
+- Assigned production orders.
+- Measurements necessary for assigned jobs.
+- Production updates.
+- Fitting records.
+- Production notes.
+
+Institute Administrator
+
+- Student administration.
+- Admissions.
+- Courses.
+- Instructors.
+- Academic records.
+
+Instructor
+
+- Assigned courses.
+- Learning materials.
+- Student assignments.
+- Attendance.
+- Assessment and feedback.
+
+Implement strict role-based access control.
+
+Do not rely on hiding buttons alone. Enforce permissions at the database and backend levels.
+
+---
+
+19. MR FOP FASHIONS VOCATIONAL TRAINING INSTITUTE
+
+Create a dedicated vocational training section using the original institute logo.
+
+It should be professionally integrated with the main business but have its own organised learning experience.
+
+Institute public pages
+
+Include:
+
+- Institute introduction.
+- Training objectives.
+- Available courses.
+- Admission information.
+- Training programmes.
+- Registration.
+- Student testimonials.
+- Contact details.
+
+Student registration and admission
+
+Allow prospective students to:
+
+- Register.
+- Submit applications.
+- Upload required documents.
+- Select training programmes.
+- View admission status.
+- Receive admission notifications.
+
+Provide an administrative approval process.
+
+Student portal
+
+Students should be able to:
+
+- Log in.
+- View their profiles.
+- View registered courses.
+- Access learning materials.
+- Download notes.
+- Submit assignments.
+- View assignment deadlines.
+- View instructor feedback.
+- View attendance records.
+- View assessment results.
+- Track learning progress.
+- Receive announcements.
+
+Instructor portal
+
+Instructors should be able to:
+
+- Log in.
+- View assigned courses.
+- Upload lesson notes.
+- Upload instructional resources.
+- Create assignments.
+- Set deadlines.
+- Review submissions.
+- Grade assignments.
+- Provide feedback.
+- Record attendance.
+- Monitor student progress.
+
+Institute administrator dashboard
+
+Include:
+
+- Student registration management.
+- Admission approvals.
+- Course creation.
+- Instructor management.
+- Student enrolment.
+- Academic records.
+- Assignment monitoring.
+- Attendance reports.
+- Performance reports.
+- Learning resource management.
+
+Allow the institute to expand its courses without rebuilding the system.
+
+---
+
+20. DOCUMENT AND FILE MANAGEMENT
+
+Build a central document management system.
+
+Support:
+
+- Customer reference images.
+- Measurement sheets.
+- Order documents.
+- Receipts.
+- Invoices.
+- Production photographs.
+- Product catalogues.
+- Staff documents.
+- Training materials.
+- Assignments.
+- Institute documents.
+- Company media.
+
+Include:
+
+- File categorisation.
+- Upload dates.
+- Uploading user.
+- File descriptions.
+- Associated customer/order/student.
+- Access permissions.
+- File preview where supported.
+- Download permissions.
+- File version history where applicable.
+
+CRITICAL GOOGLE DRIVE REQUIREMENT
+
+All uploads must happen directly within MR FOP FASHIONS.
+
+Customers, staff, instructors and students must not be redirected to Google Drive or asked to sign in to a personal Google account to upload files.
+
+The system should upload files in the background to the company's authorised Google Drive storage.
+
+The user should experience the following:
+
+1. Select a file inside MR FOP FASHIONS.
+2. Upload the file through the application.
+3. See upload progress.
+4. Receive confirmation when upload succeeds.
+5. See the uploaded file within the appropriate application record.
+
+Apply this to:
+
+- Profile photographs.
+- Customer reference photographs.
+- Order attachments.
+- Measurement-related documents.
+- Payment receipts.
+- Production media.
+- Product catalogues.
+- Institute learning materials.
+- Student assignments.
+- Public media.
+- Company documents.
+- Future supported uploads.
+
+Storage architecture
+
+Use Google Apps Script or another appropriate secure server-side upload mechanism to handle authorised Drive operations.
+
+The company must authorise the required Google Drive access through its own administrator account.
+
+Never expose Google credentials, refresh tokens, private keys or sensitive authorisation information in frontend JavaScript or public GitHub repositories.
+
+Use appropriate access controls.
+
+Maintain file metadata in Firestore and store actual file content in the authorised company Drive.
+
+Do not claim an upload succeeded until the backend confirms that it was saved successfully.
+
+If a Drive operation fails, display a meaningful error and allow a safe retry.
+
+Maintain a clear mapping between each application record and its stored file.
+
+---
+
+21. NOTIFICATIONS AND COMMUNICATION
+
+Build an internal notification system.
+
+Support notifications for:
+
+- New customer registrations.
+- New orders.
+- New enquiries.
+- Appointment requests.
+- Appointment confirmations.
+- Quotation approvals.
+- Payment confirmations.
+- Production updates.
+- Delayed orders.
+- Completed orders.
+- Delivery updates.
+- New student applications.
+- Admission decisions.
+- New assignments.
+- Assignment deadlines.
+- Instructor feedback.
+- Important company announcements.
+
+Include:
+
+- Notification centre.
+- Read/unread status.
+- Notification timestamps.
+- Relevant record links.
+- User-specific notifications.
+
+WhatsApp integration
+
+Use the official business contact number:
+
+08055472913
+
+Provide:
+
+- Click-to-WhatsApp contact.
+- WhatsApp enquiry links.
+- Appropriate order enquiry messages.
+- Appointment enquiry links.
+- Customer support links.
+
+Use the following contact link:
+
+https://wa.me/2348055472913
+
+Do not claim automatic WhatsApp messaging is operational unless a properly configured and authorised integration exists.
+
+A normal WhatsApp link should work without a paid API subscription.
+
+Any advanced messaging integration must be optional and separately documented.
+
+---
+
+22. QR CODE INTEGRATION
+
+Create professional QR codes for:
+
+WhatsApp:
+https://wa.me/2348055472913
+
+Official website:
+https://scholar94.github.io/mrfob/
+
+The QR codes should be available for:
+
+- Business flyers.
+- Receipts.
+- Business cards.
+- Promotional materials.
+- Product packaging.
+- Marketing documents.
+
+Use the official company branding.
+
+Ensure that the QR codes are scannable and point to the correct destinations.
+
+Do not use decorative QR codes that fail to scan.
+
+---
+
+23. ADMINISTRATION AND MANAGEMENT DASHBOARD
+
+Create a professional central administration dashboard.
+
+The dashboard should display relevant business statistics.
+
+Include:
+
+- Total registered customers.
+- New customers.
+- Total orders.
+- Pending orders.
+- Orders in production.
+- Completed orders.
+- Overdue orders.
+- Today's appointments.
+- Upcoming appointments.
+- Total sales.
+- Payments received.
+- Outstanding balances.
+- Business expenses.
+- Inventory levels.
+- Low-stock alerts.
+- Staff activity.
+- Institute enrolment.
+- Student progress.
+
+Provide appropriate date filters:
+
+- Today.
+- This week.
+- This month.
+- This year.
+- Custom date range.
+
+Use real Firestore data.
+
+Do not insert fake dashboard statistics or fabricated business transactions.
+
+Include graphical reports and tables where useful.
+
+---
+
+24. REPORTING AND ANALYTICS
+
+Create professional reports for management.
+
+Sales reports
+
+- Daily sales.
+- Weekly sales.
+- Monthly sales.
+- Annual sales.
+- Product sales.
+- Custom tailoring sales.
+- Sales by staff member.
+
+Financial reports
+
+- Income.
+- Expenses.
+- Outstanding balances.
+- Deposits.
+- Refunds.
+- Payment methods.
+- Profit and loss where cost data is available.
+
+Production reports
+
+- Orders received.
+- Orders completed.
+- Orders delayed.
+- Production duration.
+- Tailor workload.
+- Quality inspection outcomes.
+
+Inventory reports
+
+- Current stock.
+- Stock movements.
+- Low stock.
+- Inventory valuation.
+- Material consumption.
+
+Customer reports
+
+- New customers.
+- Returning customers.
+- Customer order frequency.
+- Customer feedback.
+
+Institute reports
+
+- Student enrolment.
+- Course participation.
+- Attendance.
+- Assignment completion.
+- Student performance.
+
+Reports must support appropriate export and printing formats.
+
+---
+
+25. SECURITY AND DATA PROTECTION
+
+Security must be treated as a core requirement.
+
+Implement:
+
+- Firebase Authentication.
+- Email/password authentication.
+- Email verification.
+- Secure password reset.
+- Firestore Security Rules.
+- Server-side permission validation.
+- Role-based access control.
+- Protected administrative routes.
+- Secure file uploads.
+- File type validation.
+- File size restrictions.
+- Input validation.
+- Output sanitisation.
+- Protection against unauthorised database access.
+- Secure session handling.
+- Appropriate error handling.
+- Audit logging.
+
+Sensitive business operations must require appropriate authorisation.
+
+Customers must never be able to access another customer's measurements, payment records, invoices or private documents.
+
+Tailors must not access unrestricted financial information.
+
+Sales representatives must not receive unrestricted administrative permissions.
+
+Instructors must only access their assigned academic responsibilities.
+
+Never commit Firebase private credentials, service account keys, Google tokens or other secrets to the public repository.
+
+Use Firebase Security Rules and backend verification rather than frontend-only restrictions.
+
+---
+
+26. AUDIT LOGGING AND REVISION HISTORY
+
+Maintain an audit trail for important operations.
+
+Record:
+
+- User ID.
+- User role.
+- Action performed.
+- Affected record.
+- Previous value where appropriate.
+- New value where appropriate.
+- Date and time.
+- Relevant transaction reference.
+
+Cover:
+
+- Orders.
+- Measurements.
+- Payments.
+- Refunds.
+- Inventory.
+- POS transactions.
+- Staff permissions.
+- Customer records.
+- Quotations.
+- Invoices.
+- Production status.
+- Academic records.
+- Document changes.
+
+Protect audit records from ordinary users.
+
+Important financial and historical records should not be silently deleted or overwritten.
+
+Use correction and reversal workflows where appropriate.
+
+---
+
+27. AUTOMATED BACKUPS AND DATA RECOVERY
+
+Implement a documented backup and recovery strategy.
+
+Where supported by the available free infrastructure, provide:
+
+- Scheduled Firestore backups.
+- Secure export of essential business data.
+- Backup of relevant application metadata.
+- Backup status monitoring.
+- Backup timestamps.
+- Restore procedures.
+- Recovery testing.
+
+Protect financial records against unsafe restoration.
+
+Never restore an old backup over newer financial transactions without a deliberate reconciliation process.
+
+Maintain recovery documentation.
+
+Do not describe manual exports as automated backups.
+
+Do not claim backups are running unless the scheduled mechanism has actually been deployed and verified.
+
+---
+
+28. TECHNICAL ARCHITECTURE
+
+Use the existing MR FOP FASHIONS project and preserve its working infrastructure.
+
+Frontend
+
+Preferred existing architecture:
+
+- React.
+- Vite.
+- Responsive CSS.
+- Reusable components.
+- Modern JavaScript.
+- Progressive Web App support.
+
+Authentication
+
+Use:
+
+- Firebase Authentication.
+- Email/password authentication.
+- Email verification.
+- Password reset.
+
+Database
+
+Use:
+
+- Cloud Firestore.
+
+Organise data into secure, maintainable collections.
+
+Suggested collections include:
+
+- users
+- roles
+- customers
+- staff
+- products
+- categories
+- orders
+- measurements
+- appointments
+- quotations
+- invoices
+- payments
+- refunds
+- expenses
+- inventory
+- stockMovements
+- suppliers
+- productionTasks
+- qualityInspections
+- deliveries
+- reviews
+- notifications
+- courses
+- students
+- instructors
+- admissions
+- assignments
+- submissions
+- attendance
+- learningMaterials
+- documents
+- auditLogs
+- systemSettings
+
+Use appropriate document relationships, timestamps, validation and security rules.
+
+File storage
+
+Use authorised company Google Drive storage through a secure backend integration.
+
+Backend
+
+Use Google Apps Script where appropriate for:
+
+- Drive uploads.
+- Secure file operations.
+- Supported scheduled operations.
+- Appropriate administrative automation.
+
+Do not expose privileged backend operations to unauthorised users.
+
+Hosting and deployment
+
+Use the existing GitHub repository and GitHub Pages deployment where compatible with the application architecture.
+
+Repository:
+
+https://github.com/Scholar94/mrfob
+
+Website:
+
+https://scholar94.github.io/mrfob/
+
+Configure correct application base paths and routing for GitHub Pages.
+
+Do not break the existing deployment.
+
+---
+
+29. EXISTING FIREBASE CONFIGURATION
+
+The Firebase project has already been established.
+
+Previously completed setup:
+
+- Firebase project created.
+- Web application registered.
+- Email/password authentication enabled.
+- Cloud Firestore created.
+- Firebase configuration values added to GitHub Secrets.
+- Authorised domain configured as scholar94.github.io.
+
+Preserve the existing configuration.
+
+Do not create an unnecessary second Firebase project.
+
+Audit the existing Firebase setup before making changes.
+
+Confirm that:
+
+- Authentication works.
+- Firestore connections work.
+- GitHub deployment receives the required public configuration.
+- Security rules are correct.
+- Indexes are supplied where needed.
+- User roles are enforced.
+- The application works under its actual GitHub Pages URL.
+
+Do not publish private Firebase administrative credentials.
+
+---
+
+30. PROGRESSIVE WEB APP AND CROSS-DEVICE EXPERIENCE
+
+Make MR FOP FASHIONS installable as a Progressive Web App.
+
+Include:
+
+- Web app manifest.
+- Appropriate application icons.
+- Service worker.
+- Install prompt where supported.
+- Responsive layouts.
+- Appropriate offline fallback.
+- Connection status handling.
+
+Ensure data synchronisation works correctly when a user signs in on different supported devices.
+
+Do not present unsynchronised local data as confirmed server data.
+
+Protect sensitive customer and financial information from inappropriate offline caching.
+
+---
+
+31. PERFORMANCE AND ACCESSIBILITY
+
+Optimise the platform for users with different devices and internet speeds, including users on limited mobile data.
+
+Implement:
+
+- Image optimisation.
+- Lazy loading.
+- Efficient queries.
+- Pagination.
+- Appropriate caching.
+- Reusable components.
+- Responsive image sizing.
+- Clear loading indicators.
+- Error boundaries.
+- Accessible forms.
+- Keyboard navigation.
+- Proper labels.
+- Readable typography.
+- Good colour contrast.
+- Meaningful error messages.
+
+Avoid unnecessary database reads and expensive repeated operations.
+
+---
+
+32. SEO AND DIGITAL MARKETING
+
+Optimise public pages for search engines.
+
+Include:
+
+- Page titles.
+- Meta descriptions.
+- Appropriate headings.
+- Social sharing metadata.
+- Descriptive image alt text.
+- Canonical URLs where appropriate.
+- Structured data where appropriate.
+- Search-friendly page content.
+
+Provide appropriate social media sharing links.
+
+Make it easy for customers to discover MR FOP FASHIONS online.
+
+---
+
+33. ADMINISTRATIVE SYSTEM SETTINGS
+
+Provide a central configuration area where authorised administrators can manage:
+
+- Company information.
+- Logos and branding.
+- Business contact details.
+- Currency.
+- Service categories.
+- Product categories.
+- Clothing categories.
+- Measurement fields.
+- Appointment types.
+- Order stages.
+- Payment methods.
+- Staff roles.
+- Notification preferences.
+- Institute courses.
+- Terms and conditions.
+- Privacy policy.
+- Business rules.
+
+Avoid hardcoding business information throughout the application.
+
+Use configurable settings wherever practical.
+
+---
+
+34. TESTING AND QUALITY ASSURANCE
+
+Before declaring the project complete, test every major workflow.
+
+Authentication tests
+
+- Registration.
+- Login.
+- Logout.
+- Email verification.
+- Password reset.
+- Role permissions.
+
+Customer tests
+
+- Customer profile creation.
+- Profile updates.
+- Measurement management.
+- Order submission.
+- Appointment booking.
+- Quotation review.
+- Order tracking.
+
+Financial tests
+
+- Payment recording.
+- Payment confirmation.
+- Deposit calculation.
+- Outstanding balance.
+- Receipt generation.
+- Refund processing.
+- Duplicate transaction prevention.
+
+Production tests
+
+- Production assignment.
+- Status updates.
+- Fitting.
+- Quality inspection.
+- Delivery.
+- Completion.
+
+Inventory tests
+
+- Stock addition.
+- Stock reduction.
+- Stock adjustment.
+- Low-stock notifications.
+- Stock movement records.
+
+Institute tests
+
+- Student registration.
+- Admission approval.
+- Course enrolment.
+- Instructor access.
+- Material uploads.
+- Assignment submissions.
+- Grading.
+- Attendance.
+
+File upload tests
+
+- Customer image uploads.
+- Order reference uploads.
+- Receipt uploads.
+- Production media uploads.
+- Institute document uploads.
+- Google Drive storage confirmation.
+- File permission validation.
+
+Responsive tests
+
+- Android.
+- iPhone.
+- Tablet.
+- Desktop.
+- Different screen sizes.
+
+Security tests
+
+- Unauthorised access.
+- Customer data isolation.
+- Staff role restrictions.
+- Financial access restrictions.
+- File access restrictions.
+- Firestore Security Rules.
+
+Use Firebase Emulator testing where appropriate.
+
+Fix all identified critical and high-priority issues before release.
+
+---
+
+35. IMPLEMENTATION AND DEVELOPMENT INSTRUCTIONS
+
+Work on the existing project.
+
+Do not unnecessarily rebuild working features.
+
+First conduct a complete audit of the repository, Firebase configuration, existing source code, current deployment and implemented workflows.
+
+Then:
+
+1. Identify all completed features.
+2. Identify incomplete features.
+3. Identify broken features.
+4. Identify security weaknesses.
+5. Identify missing database structures.
+6. Identify missing pages and components.
+7. Identify backend requirements.
+8. Prepare a complete implementation checklist.
+9. Implement all feasible features.
+10. Connect frontend, backend and database.
+11. Test all workflows.
+12. Fix errors.
+13. Verify deployment.
+14. Produce complete documentation.
+
+Do not stop after creating a homepage or dashboard.
+
+Do not create buttons that do nothing.
+
+Do not use fake data to make unfinished features look functional.
+
+Do not leave important workflows as static demonstrations.
+
+Do not silently remove existing functionality.
+
+Do not claim a feature is complete merely because its interface exists.
+
+Do not stop at the first successful build.
+
+Complete all work that can genuinely be completed within the available environment.
+
+For operations requiring external authorisation, explain exactly what the company administrator must authorise and provide the implementation needed to use that authorisation.
+
+---
+
+36. FINAL DELIVERY REQUIREMENTS
+
+Deliver the following:
+
+1. Complete application source code.
+2. Complete public website.
+3. Customer portal.
+4. Staff portal.
+5. Super Administrator dashboard.
+6. Manager dashboard.
+7. Sales dashboard.
+8. Tailor/production workspace.
+9. Institute administrator portal.
+10. Instructor portal.
+11. Student portal.
+12. Firebase configuration guidance.
+13. Firestore database structure.
+14. Complete Firestore Security Rules.
+15. Required Firestore indexes.
+16. Google Apps Script backend.
+17. Google Drive integration instructions.
+18. Role and permission documentation.
+19. Deployment instructions.
+20. Administrator setup guide.
+21. User guide.
+22. Testing report.
+23. Security report.
+24. Backup and recovery documentation.
+25. Feature-by-feature acceptance report.
+26. List of external authorisations still required.
+27. List of remaining defects, if any.
+28. Final deployment verification report.
+
+The final acceptance report must classify each feature as:
+
+- Fully implemented and tested.
+- Implemented but not fully verified.
+- Partially implemented.
+- Not implemented.
+- Requires external authorisation.
+
+Never conceal incomplete work.
+
+---
+
+37. COST AND THIRD-PARTY SERVICE RESTRICTIONS
+
+The project must be designed to use free tools and services wherever possible.
+
+Do not introduce unnecessary paid subscriptions.
+
+Do not require a credit card merely to use the core application.
+
+Prefer the existing GitHub Pages, Firebase and Google Apps Script infrastructure.
+
+Before adding any third-party service:
+
+- Check whether a free option exists.
+- Check whether it requires a credit card.
+- Check whether it imposes usage limits.
+- Check whether the core functionality can operate without it.
+
+Do not claim that a service is free indefinitely if it has quotas or changing pricing.
+
+The core application should remain usable without optional paid integrations.
+
+The company administrator's authorisation of Google Drive is a necessary setup step for the requested company storage functionality.
+
+---
+
+38. FINAL ACCEPTANCE STANDARD
+
+MR FOP FASHIONS will only be considered production-ready when:
+
+- The public website works.
+- Customers can register and log in.
+- Customers can submit orders.
+- Measurements are securely stored.
+- Appointments work.
+- Quotations and invoices work.
+- Payments are accurately recorded.
+- Orders can be tracked.
+- Production staff can manage assigned work.
+- Inventory records work.
+- POS transactions are reliable.
+- Management can access accurate reports.
+- The vocational institute works.
+- Instructors can upload learning resources.
+- Students can access their learning portals.
+- Uploads go through the application into company Google Drive.
+- User permissions are enforced.
+- Security rules are tested.
+- Data can be backed up and recovered through the documented mechanism.
+- The application works across devices.
+- The deployment is verified.
+- All critical defects have been resolved.
+
+FINAL INSTRUCTION:
+
+Build MR FOP FASHIONS as a complete, professional, secure, scalable and internationally competitive fashion enterprise platform.
+
+Treat this as one continuous project execution, not an invitation to produce an incomplete prototype or a series of disconnected demonstrations.
+
+Prioritise actual functionality, data integrity, security, excellent user experience, maintainability and honest verification.
+
+Do not ask unnecessary questions about decisions already provided.
+
+Where a genuinely essential business detail is unavailable, use a configurable setting rather than inventing company information.
+
+Complete everything that can be implemented and verified. Clearly identify only those actions that genuinely require the company administrator, external authorisation or unavailable infrastructure.
+
+The final product must be something MR FOP FASHIONS can operate as a serious fashion business, not merely something that looks attractive in a screenshot.
