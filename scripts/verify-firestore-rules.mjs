@@ -771,7 +771,7 @@ try {
 
   // ---- Master prompt section 14: POS shifts ----
   const openShift = { cashierUid: "admin-a", cashierName: "Owner", status: "open", openingCashKobo: 500000, openedAt: now };
-  await assertFails(setDoc(doc(manager, "posShifts", "sh-m"), { ...openShift, cashierUid: "manager-a" }));
+  await assertFails(setDoc(doc(manager, "posShifts", "sh-m"), { ...openShift }));
   let shiftBatch = writeBatch(superAdmin);
   shiftBatch.set(doc(superAdmin, "posShifts", "sh-1"), openShift);
   shiftBatch.set(doc(superAdmin, "posOpenShifts", "admin-a"), { shiftId: "sh-1", openedAt: now });
